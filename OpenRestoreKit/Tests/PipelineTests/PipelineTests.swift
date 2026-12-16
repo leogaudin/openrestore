@@ -1,0 +1,165 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
+@testable import Pipeline
+
+private func folder() throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+/// Writes a 40×20 picture, left half red and right half blue, as a camera would.
+private func sample(_ url: URL, type: UTType, space: CFString = CGColorSpace.displayP3, bits: Int = 8,
+                    orientation: Int = 1) throws {
+    let colorSpace = CGColorSpace(name: space)!
+    let gray = colorSpace.model == .monochrome
+    let info = (gray ? CGImageAlphaInfo.none : .noneSkipLast).rawValue
+    let context = CGContext(data: nil, width: 40, height: 20, bitsPerComponent: bits, bytesPerRow: 0,
+                            space: colorSpace, bitmapInfo: info)!
+    for (x, components) in [(0, gray ? [0.25, 1] : [1, 0, 0, 1]), (20, gray ? [0.75, 1] : [0, 0, 1, 1])] {
+        context.setFillColor(CGColor(colorSpace: colorSpace, components: components.map { CGFloat($0) })!)
+        context.fill(CGRect(x: x, y: 0, width: 20, height: 20))
+    }
+    let destination = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil)!
+    let properties: [CFString: Any] = [
+        kCGImagePropertyOrientation: orientation,
+        kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "1936:03:01 12:00:00"],
+        kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 35.4, kCGImagePropertyGPSLatitudeRef: "N",
+                                        kCGImagePropertyGPSLongitude: 119.0, kCGImagePropertyGPSLongitudeRef: "W"],
+        kCGImagePropertyIPTCDictionary: [kCGImagePropertyIPTCCaptionAbstract: "At the lake"],
+    ]
+    CGImageDestinationAddImage(destination, context.makeImage()!, properties as CFDictionary)
+    #expect(CGImageDestinationFinalize(destination))
+}
+
+private func read(_ url: URL) throws -> (image: CGImage, properties: [CFString: Any]) {
+    let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+    return (try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)),
+            try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]))
+}
+
+private func doubled(_ image: RGBImage) -> RGBImage {
+    var out = RGBImage(width: image.width * 2, height: image.height * 2)
+    for y in 0..<out.height {
+        for x in 0..<out.width {
+            for c in 0..<3 { out[x, y, c] = image[x / 2, y / 2, c] }
+        }
+    }
+    return out
+}
+
+@Suite struct PhotoTests {
+    @Test(arguments: [UTType.jpeg, .heic, .png, .tiff])
+    func keepsFormatProfileAndMetadata(type: UTType) throws {
+        let dir = try folder()
+        let input = dir.appendingPathComponent("in"), output = dir.appendingPathComponent("out")
+        try sample(input, type: type)
+        let photo = try Photo(contentsOf: input)
+        #expect(photo.outputType == type)
+        try photo.write(doubled(photo.image), to: output)
+
+        let (image, properties) = try read(output)
+        #expect(image.width == 80 && image.height == 40)
+        #expect(image.colorSpace?.name == CGColorSpace.displayP3)
+        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        #expect(exif?[kCGImagePropertyExifDateTimeOriginal] as? String == "1936:03:01 12:00:00")
+        let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any]
+        #expect(abs((gps?[kCGImagePropertyGPSLatitude] as? Double ?? 0) - 35.4) < 0.001)
+        let iptc = properties[kCGImagePropertyIPTCDictionary] as? [CFString: Any]
+        #expect(iptc?[kCGImagePropertyIPTCCaptionAbstract] as? String == "At the lake")
+        // Still red on the left, in the file's own space.
+        let result = try Photo(contentsOf: output).image
+        #expect(result[5, 5, 0] > 0.95 && result[5, 5, 2] < 0.05)
+    }
+
+    @Test func turnsSidewaysPhotosUprightOnce() throws {
+        let dir = try folder()
+        let input = dir.appendingPathComponent("in.jpg"), output = dir.appendingPathComponent("out.jpg")
+        try sample(input, type: .jpeg, orientation: 6)  // a quarter turn clockwise: red ends up on top
+        let photo = try Photo(contentsOf: input)
+        #expect(photo.image.width == 20 && photo.image.height == 40)
+        #expect(photo.image[10, 5, 0] > 0.9 && photo.image[10, 35, 2] > 0.9)
+        try photo.write(photo.image, to: output)
+        #expect(try read(output).properties[kCGImagePropertyOrientation] as? Int ?? 1 == 1)
+        #expect(try Photo(contentsOf: output).image.height == 40)
+    }
+
+    @Test func keepsGrayAndSixteenBits() throws {
+        let dir = try folder()
+        let input = dir.appendingPathComponent("in.tif"), output = dir.appendingPathComponent("out.tif")
+        try sample(input, type: .tiff, space: CGColorSpace.genericGrayGamma2_2, bits: 16)
+        let photo = try Photo(contentsOf: input)
+        try photo.write(photo.image, to: output)
+        let image = try read(output).image
+        #expect(image.colorSpace?.model == .monochrome)
+        #expect(image.bitsPerComponent == 16)
+        let result = try Photo(contentsOf: output).image
+        #expect(abs(result[5, 5, 0] - photo.image[5, 5, 0]) < 0.002)
+    }
+
+    @Test func neverReplacesAFile() throws {
+        let input = try folder().appendingPathComponent("in.png")
+        try sample(input, type: .png)
+        let before = try Data(contentsOf: input)
+        let photo = try Photo(contentsOf: input)
+        #expect(throws: PhotoError.alreadyExists) { try photo.write(photo.image, to: input) }
+        #expect(try Data(contentsOf: input) == before)
+    }
+}
+
+@Suite struct TilerTests {
+    @Test func lastTileEndsOnTheEdge() {
+        let tiler = Tiler(tileSize: 256, scale: 4)
+        #expect(tiler.positions(256) == [0])
+        #expect(tiler.positions(305) == [0, 49])
+        #expect(tiler.positions(500) == [0, 192, 244])
+        #expect(tiler.tileCount(width: 305, height: 500) == 6)
+    }
+
+    @Test(arguments: [(5, 3), (16, 16), (41, 23)])
+    func tilingIsInvisibleForALocalModel(size: (Int, Int)) throws {
+        var image = RGBImage(width: size.0, height: size.1)
+        for i in image.pixels.indices { image.pixels[i] = Float((i * 37) % 101) / 100 }
+        let out = try Tiler(tileSize: 16, scale: 2).upscale(image, model: doubled)
+        let want = doubled(image)
+        #expect(out.width == want.width && out.height == want.height)
+        #expect(zip(out.pixels, want.pixels).allSatisfy { abs($0 - $1) < 1e-4 })
+    }
+}
+
+@Suite struct FolderQueueTests {
+    private struct Broken: Error {}
+
+    @Test func failuresDoNotStopTheRestAndStateSurvivesReopening() async throws {
+        let dir = try folder()
+        let file = dir.appendingPathComponent("queue.json")
+        let queue = try FolderQueue(file: file)
+        try await queue.add(["a", "b", "c"].map { (dir.appendingPathComponent($0), dir.appendingPathComponent($0 + "-out")) })
+        try await queue.run { if $0.source.lastPathComponent == "b" { throw Broken() } }
+        let states = try await FolderQueue(file: file).jobs.map(\.state)
+        #expect(states == [.done, .failed("Broken()"), .done])
+    }
+
+    @Test(arguments: [false, true])
+    func interruptedJobIsRedoneUnlessItsResultExists(resultExists: Bool) async throws {
+        let dir = try folder()
+        let file = dir.appendingPathComponent("queue.json")
+        let destination = dir.appendingPathComponent("out")
+        let job = FolderQueue.Job(id: UUID(), source: dir, destination: destination, state: .running)
+        try JSONEncoder().encode([job]).write(to: file)
+        if resultExists { try Data().write(to: destination) }
+        let state = try await FolderQueue(file: file).jobs[0].state
+        #expect(state == (resultExists ? .done : .waiting))
+    }
+
+    @Test func cancelledJobWaitsAgain() async throws {
+        let dir = try folder()
+        let queue = try FolderQueue(file: dir.appendingPathComponent("queue.json"))
+        try await queue.add([(dir, dir.appendingPathComponent("out"))])
+        try await queue.run { _ in throw CancellationError() }
+        #expect(await queue.jobs[0].state == .waiting)
+    }
+}
