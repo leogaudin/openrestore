@@ -97,7 +97,7 @@ public struct Photo: @unchecked Sendable {
         CGImageMetadataSetValueMatchingImageProperty(metadata, dictionary, property, value as CFNumber)
     }
 
-    private func makeCGImage(_ result: RGBImage) throws -> CGImage {
+    func makeCGImage(_ result: RGBImage) throws -> CGImage {
         var rgba = [Float](repeating: 1, count: result.width * result.height * 4)
         for i in 0..<(result.width * result.height) {
             for c in 0..<3 { rgba[i * 4 + c] = min(max(result.pixels[i * 3 + c], 0), 1) }

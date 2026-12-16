@@ -163,3 +163,53 @@ private func doubled(_ image: RGBImage) -> RGBImage {
         #expect(await queue.jobs[0].state == .waiting)
     }
 }
+
+@Suite struct FaceTests {
+    @Test func findsTheFaceAndCentresThePreviewOnIt() throws {
+        let url = try #require(Bundle.module.url(forResource: "portrait", withExtension: "jpg", subdirectory: "Fixtures"))
+        let photo = try Photo(contentsOf: url)
+        let faces = try photo.faces()
+        #expect(faces.count == 1)
+        let face = try #require(faces.first)
+        #expect(CGRect(x: 0, y: 0, width: photo.image.width, height: photo.image.height).contains(face))
+        // A head is in the upper part of a portrait: a flipped axis would put it in the lower one.
+        #expect(face.midY < Double(photo.image.height) * 0.6)
+        let preview = photo.image.square(around: face, side: 128)
+        #expect(preview.width == 128 && preview.height == 128)
+    }
+
+    @Test func findsNoneInAPlainPicture() throws {
+        let input = try folder().appendingPathComponent("in.png")
+        try sample(input, type: .png)
+        #expect(try Photo(contentsOf: input).faces().isEmpty)
+    }
+}
+
+@Suite struct OutputSizeTests {
+    @Test(arguments: [
+        (OutputSize.times(4), true, 1200, 1600),
+        (.times(4), false, 1200, 1600),
+        (.times(2), true, 600, 800),
+        // 20×30 cm at 300 ppi is 2362×3543, and a 3:4 picture meets the width first.
+        (.print(widthCM: 30, heightCM: 20), true, 2362, 3150),
+        (.print(widthCM: 20, heightCM: 30), false, 1200, 1600),
+    ])
+    func keepsTheShape(size: OutputSize, isPro: Bool, width: Int, height: Int) {
+        let result = size.pixels(width: 300, height: 400, isPro: isPro)
+        #expect(result == (width, height))
+    }
+
+    @Test func largeResultsStopAtTheLimit() {
+        #expect(OutputSize.times(4).pixels(width: 4000, height: 3000, isPro: true) == (7680, 5760))
+    }
+
+    @Test func resizingKeepsColourAndPlace() {
+        var image = RGBImage(width: 40, height: 20)
+        for y in 0..<20 {
+            for x in 0..<40 { image[x, y, x < 20 ? 0 : 2] = 1 }
+        }
+        let small = image.resized(width: 20, height: 10)
+        #expect(small[3, 5, 0] > 0.99 && small[3, 5, 2] < 0.01)
+        #expect(small[16, 5, 2] > 0.99 && small[16, 5, 0] < 0.01)
+    }
+}

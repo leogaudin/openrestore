@@ -8,6 +8,6 @@ let package = Package(
     products: [.library(name: "Pipeline", targets: ["Pipeline"])],
     targets: [
         .target(name: "Pipeline"),
-        .testTarget(name: "PipelineTests", dependencies: ["Pipeline"]),
+        .testTarget(name: "PipelineTests", dependencies: ["Pipeline"], resources: [.copy("Fixtures")]),
     ]
 )
