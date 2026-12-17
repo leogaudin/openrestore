@@ -14,23 +14,40 @@ struct VAE {
 
     private func conv(_ x: MLXArray, _ name: String, stride: Int = 1, padding: Int = 1) -> MLXArray {
         let w = weight(name + ".weight")
-        return conv2d(x, w, stride: IntOrPair(stride), padding: IntOrPair(w.dim(1) == 1 ? 0 : padding))
-            + weight(name + ".bias")
+        let bias = weight(name + ".bias")
+        let padding = w.dim(1) == 1 ? 0 : padding
+        // A large 3×3 convolution takes gigabytes of working memory. Run in strips of rows, each with the row
+        // above and below it, it gives the same numbers in a fraction of that.
+        let height = x.dim(1), rows = 128
+        guard stride == 1, padding == 1, height > rows * 2 else {
+            return conv2d(x, w, stride: IntOrPair(stride), padding: IntOrPair(padding)) + bias
+        }
+        let framed = padded(x, widths: [0, 1, 1, 0])
+        let strips = Swift.stride(from: 0, to: height, by: rows).map { top in
+            let strip = conv2d(framed[0..., top..<(min(top + rows, height) + 2)], w) + bias
+            eval(strip)
+            return strip
+        }
+        let out = concatenated(strips, axis: 1)
+        eval(out)
+        return out
     }
 
-    /// Group normalisation over 32 groups.
+    /// Group normalisation over 32 groups, as a layer normalisation of each group laid out flat: MLX's kernel
+    /// for that keeps no full-size copies in 32 bits, which at 1024 pixels cost gigabytes.
     private func norm(_ x: MLXArray, _ name: String) -> MLXArray {
         let (b, h, w, c) = (x.dim(0), x.dim(1), x.dim(2), x.dim(3))
-        var g = x.asType(.float32).reshaped([b, h * w, 32, c / 32])
-        let mean = g.mean(axes: [1, 3], keepDims: true)
-        let variance = (g - mean).square().mean(axes: [1, 3], keepDims: true)
-        g = ((g - mean) / sqrt(variance + 1e-6)).reshaped([b, h, w, c])
-        return (g * weight(name + ".weight").asType(.float32) + weight(name + ".bias").asType(.float32))
-            .asType(x.dtype)
+        let grouped = x.reshaped([b, h, w, 32, c / 32]).transposed(0, 3, 1, 2, 4)
+        let normed = layerNorm(grouped.reshaped([b, 32, h * w * (c / 32)]), eps: 1e-6)
+            .reshaped([b, 32, h, w, c / 32]).transposed(0, 2, 3, 1, 4).reshaped([b, h, w, c])
+        let out = (normed * weight(name + ".weight").asType(x.dtype) + weight(name + ".bias").asType(x.dtype))
+        eval(out)
+        return out
     }
 
     private func resnet(_ input: MLXArray, _ p: String) -> MLXArray {
         var y = conv(silu(norm(input, p + ".norm1")), p + ".conv1")
+        eval(y)
         y = conv(silu(norm(y, p + ".norm2")), p + ".conv2")
         let x = weights[p + ".conv_shortcut.weight"] == nil ? input : conv(input, p + ".conv_shortcut")
         let out = x + y
