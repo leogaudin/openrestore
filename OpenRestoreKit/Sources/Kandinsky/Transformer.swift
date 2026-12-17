@@ -46,8 +46,10 @@ struct Transformer {
         if let scales = weights[name + ".scales"] {
             let rotated = matmul(input.asType(.float32).reshaped(input.shape.dropLast() + [-1, 256]), rotation)
                 .reshaped(input.shape).asType(kind)
-            y = quantizedMM(rotated, weight(name + ".weight"), scales: scales, biases: weights[name + ".biases"],
-                            groupSize: 64, bits: 4)
+            let packed = weight(name + ".weight")
+            // 3 or 4 bits, from how many 32-bit words a row of weights was packed into.
+            y = quantizedMM(rotated, packed, scales: scales, biases: weights[name + ".biases"],
+                            groupSize: 64, bits: packed.dim(1) * 32 / (scales.dim(1) * 64))
         } else {
             y = matmul(input, weight(name + ".weight").transposed().asType(kind))
         }

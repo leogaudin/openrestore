@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// How large a result should be. The picture keeps its shape: nothing is cropped or stretched.
-public enum OutputSize: Sendable, Equatable {
+public enum OutputSize: Sendable, Hashable {
     case times(Int)
     /// A paper size: the picture is fitted inside it, turned whichever way suits the picture.
     case print(widthCM: Double, heightCM: Double, ppi: Int = 300)

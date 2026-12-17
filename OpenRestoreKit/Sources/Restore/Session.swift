@@ -37,11 +37,17 @@ public final class Session {
     public private(set) var items: [Item] = []
     public var selection: Item.ID?
     public var model = Model.recommended
+    public var size = OutputSize.times(4)
     /// 0 stays closest to the original; 8 adds the most.
     public var creativity = 0
     public var message: String?
     public var isWorking: Bool { task != nil }
     public var selected: Item? { items.first { $0.id == selection } }
+
+    /// The size the selected photo would come out at.
+    public var resultSize: (width: Int, height: Int)? {
+        selected.map { size.pixels(width: $0.photo.image.width, height: $0.photo.image.height, isPro: true) }
+    }
 
     private let engine: any Upscaling
     private var task: Task<Void, Never>?
@@ -67,6 +73,7 @@ public final class Session {
     public func restoreSelected() {
         guard task == nil, let item = selected else { return }
         let (model, creativity, image) = (model, creativity, item.photo.image)
+        let target = size.pixels(width: image.width, height: image.height, isPro: true)
         item.progress = 0
         task = Task {
             defer {
@@ -79,8 +86,10 @@ public final class Session {
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
                 }
-                item.result = result
-                item.after = try item.photo.makeCGImage(result)
+                // The models work at 4×; bring that to the size asked for.
+                let sized = result.resized(width: target.width, height: target.height)
+                item.result = sized
+                item.after = try item.photo.makeCGImage(sized)
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription

@@ -13,10 +13,12 @@ public final class KandinskyUpscaler {
     private let transformer: Transformer
     private let vae: VAE
 
-    /// - Parameter folder: holds `transformer-mlx-q4-convrot.safetensors` and `flux1-schnell-vae.safetensors`.
-    public init(folder: URL) throws {
+    /// - Parameters:
+    ///   - folder: holds the transformer and `flux1-schnell-vae.safetensors`.
+    ///   - transformer: the file name of the transformer, in any of its quantizations.
+    public init(folder: URL, transformer file: String = "transformer-mlx-q4-convrot.safetensors") throws {
         transformer = Transformer(weights: try loadArrays(
-            url: folder.appendingPathComponent("transformer-mlx-q4-convrot.safetensors")))
+            url: folder.appendingPathComponent(file)))
         vae = VAE(weights: try loadArrays(url: folder.appendingPathComponent("flux1-schnell-vae.safetensors")))
         // The buffers MLX keeps for reuse would otherwise grow to many gigabytes.
         Memory.cacheLimit = 512 * 1024 * 1024

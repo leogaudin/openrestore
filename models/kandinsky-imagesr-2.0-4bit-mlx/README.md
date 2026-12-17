@@ -7,7 +7,7 @@ pipeline_tag: image-to-image
 tags: [mlx, mlx-swift, super-resolution, photo-restoration, macos]
 ---
 
-# Kandinsky ImageSR 2.0, 4-bit, for MLX Swift
+# Kandinsky ImageSR 2.0, quantized, for MLX Swift
 
 The model files used by OpenRestore, a Mac app that restores and
 enlarges photos on the computer itself.
@@ -15,6 +15,8 @@ enlarges photos on the computer itself.
 | File | What it is | License |
 | :--- | :--- | :--- |
 | `transformer-mlx-q4-convrot.safetensors` | The transformer, 4-bit with Hadamard pre-rotation | MIT |
+| `transformer-mlx-q3q4-mixed-convrot.safetensors` | The transformer, 4-bit attention and 3-bit feed-forward | MIT |
+| `transformer-mlx-q3-convrot.safetensors` | The transformer, 3-bit | MIT |
 | `flux1-schnell-vae.safetensors` | The FLUX.1-schnell autoencoder | Apache-2.0 |
 
 ## Credits

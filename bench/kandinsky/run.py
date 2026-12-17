@@ -67,9 +67,10 @@ def main():
     ap.add_argument("--creativity", type=int, nargs="+", default=[0, 2, 4])
     ap.add_argument("--names", nargs="+")
     ap.add_argument("--suffix", default="")
+    ap.add_argument("--transformer", default="transformer-mlx-q4-convrot.safetensors")
     args = ap.parse_args()
 
-    q4 = mx.load(os.path.join(args.weights, "transformer-mlx-q4-convrot.safetensors"))
+    q4 = mx.load(os.path.join(args.weights, args.transformer))
     dit = Transformer(q4)
     vae = VAE(mx.load(os.path.join(args.weights, "flux1-schnell-vae.safetensors")))
     mx.set_cache_limit(512 * 1024 * 1024)

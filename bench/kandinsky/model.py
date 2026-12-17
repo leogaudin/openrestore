@@ -37,7 +37,9 @@ class Transformer:
         if name + ".scales" in w:
             n = self.h.shape[0]
             x = (x.astype(mx.float32).reshape(*x.shape[:-1], -1, n) @ self.h).reshape(x.shape).astype(dtype)
-            y = mx.quantized_matmul(x, weight, w[name + ".scales"], w[name + ".biases"], group_size=64, bits=4)
+            scales = w[name + ".scales"]
+            bits = weight.shape[1] * 32 // (scales.shape[1] * 64)  # 3 or 4, from the packed width
+            y = mx.quantized_matmul(x, weight, scales, w[name + ".biases"], group_size=64, bits=bits)
         else:
             y = x @ weight.T.astype(dtype)
         if name + ".bias" in w:

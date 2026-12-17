@@ -36,6 +36,7 @@ private func picture(in folder: URL) throws -> URL {
     @Test func addsRestoresAndExports() async throws {
         let session = Session(engine: Doubler())
         let original = try picture(in: folder)
+        session.size = .times(2)
         session.add([original, original, folder.appendingPathComponent("missing.jpg")])
         #expect(session.items.count == 1)
         #expect(session.message == "Couldn't open missing.jpg.")
@@ -67,6 +68,6 @@ private func picture(in folder: URL) throws -> URL {
         session.add([try picture(in: folder)])
         session.restoreSelected()
         await session.finish()
-        #expect(session.message?.contains(folder.path) == true)
+        #expect(session.message == "Download Kandinsky, 4-bit first, in the side panel.")
     }
 }

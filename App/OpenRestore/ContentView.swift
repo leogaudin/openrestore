@@ -4,7 +4,9 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Bindable var session: Session
+    @Bindable var store: ModelStore
     @State private var isAdding = false
+    @State private var showsPanel = true
 
     var body: some View {
         NavigationSplitView {
@@ -21,16 +23,21 @@ struct ContentView: View {
                                            description: Text("They stay on this Mac."))
                 }
             }
-            .safeAreaInset(edge: .bottom) { Controls(session: session) }
+            .safeAreaInset(edge: .bottom) { Controls(session: session, store: store) }
         }
         .dropDestination(for: URL.self) { urls, _ in
             session.add(urls)
             return true
         }
+        .inspector(isPresented: $showsPanel) {
+            SidePanel(session: session, store: store)
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 380)
+        }
         .toolbar {
             Button("Add Photos…", systemImage: "plus") { isAdding = true }
             Button("Export…", systemImage: "square.and.arrow.up", action: export)
                 .disabled(session.selected?.after == nil)
+            Button("Settings", systemImage: "sidebar.trailing") { showsPanel.toggle() }
         }
         .fileImporter(isPresented: $isAdding, allowedContentTypes: [.image], allowsMultipleSelection: true) {
             guard case .success(let urls) = $0 else { return }
@@ -40,6 +47,8 @@ struct ContentView: View {
         }
         .alert(session.message ?? "", isPresented: Binding(
             get: { session.message != nil }, set: { if !$0 { session.message = nil } })) {}
+        .alert(store.message ?? "", isPresented: Binding(
+            get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {}
     }
 
     private func export() {
@@ -72,31 +81,18 @@ private struct Row: View {
 
 private struct Controls: View {
     @Bindable var session: Session
+    let store: ModelStore
 
     var body: some View {
         HStack(spacing: 16) {
-            Picker("Model", selection: $session.model) {
-                ForEach(Model.allCases) { Text($0.name).tag($0) }
-            }
-            .fixedSize()
-            if session.model == .recommended {
-                Slider(value: Binding(get: { Double(session.creativity) },
-                                      set: { session.creativity = Int($0.rounded()) }), in: 0...8) {
-                    Text("Creativity")
-                } minimumValueLabel: {
-                    Text("Faithful").font(.caption)
-                } maximumValueLabel: {
-                    Text("Sharper").font(.caption)
-                }
-                .frame(maxWidth: 320)
-            }
+            Text(session.model.name).foregroundStyle(.secondary)
             Spacer()
             if session.isWorking {
                 Button("Stop", action: session.cancel)
             } else {
                 Button("Restore", action: session.restoreSelected)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(session.selected == nil)
+                    .disabled(session.selected == nil || !store.installed.contains(session.model.id))
             }
         }
         .padding(12)

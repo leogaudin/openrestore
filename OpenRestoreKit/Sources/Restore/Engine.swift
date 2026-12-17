@@ -3,15 +3,6 @@ import Kandinsky
 import Models
 import Pipeline
 
-public enum Model: String, CaseIterable, Sendable, Identifiable {
-    case recommended, fast
-
-    public var id: String { rawValue }
-    public var name: String { self == .recommended ? "Best (Kandinsky)" : "Fast (Real-ESRGAN)" }
-    /// The file or folder it needs, inside the models folder.
-    var item: String { self == .recommended ? "kandinsky-imagesr-2.0-4bit-mlx" : "RealESRGAN-x4plus.mlpackage" }
-}
-
 /// Enlarges pixels. The app uses `Engine`; tests stand in for it.
 public protocol Upscaling: Sendable {
     func upscale(_ image: RGBImage, model: Model, creativity: Int,
@@ -19,15 +10,20 @@ public protocol Upscaling: Sendable {
 }
 
 public struct MissingModel: Error, LocalizedError {
-    public let path: String
-    public var errorDescription: String? { "The model isn't installed. It goes in \(path)." }
+    public let name: String
+    public var errorDescription: String? { "Download \(name) first, in the side panel." }
 }
 
 /// Loads each model once and runs one photo at a time, off the main thread.
 public actor Engine: Upscaling {
     private let folder: URL
-    private var kandinsky: KandinskyUpscaler?
-    private var fast: FastUpscaler?
+    /// The last model used, kept loaded. Only one, to hold memory down.
+    private var loaded: (id: Model.ID, upscaler: Loaded)?
+
+    private enum Loaded {
+        case kandinsky(KandinskyUpscaler)
+        case fast(FastUpscaler)
+    }
 
     public init(modelsFolder: URL) {
         folder = modelsFolder
@@ -35,16 +31,23 @@ public actor Engine: Upscaling {
 
     public func upscale(_ image: RGBImage, model: Model, creativity: Int,
                         progress: @escaping @Sendable (Int, Int) -> Void) async throws -> RGBImage {
-        let url = folder.appendingPathComponent(model.item)
-        guard FileManager.default.fileExists(atPath: url.path) else { throw MissingModel(path: url.path) }
-        switch model {
-        case .recommended:
-            let upscaler = try kandinsky ?? KandinskyUpscaler(folder: url)
-            kandinsky = upscaler
-            return try upscaler.upscale(image, creativity: creativity, progress: progress)
-        case .fast:
-            if fast == nil { fast = try await FastUpscaler(package: url) }
-            return try fast!.upscale(image, progress: progress)
+        let files = model.files.map { folder.appending(path: $0.location) }
+        guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else {
+            throw MissingModel(name: model.name)
+        }
+        if loaded?.id != model.id {
+            loaded = nil
+            let home = folder.appending(path: model.files[0].repository.split(separator: "/").last!)
+            switch model.engine {
+            case .kandinsky(let transformer):
+                loaded = (model.id, .kandinsky(try KandinskyUpscaler(folder: home, transformer: transformer)))
+            case .realESRGAN(let package):
+                loaded = (model.id, .fast(try await FastUpscaler(package: home.appending(path: package))))
+            }
+        }
+        switch loaded!.upscaler {
+        case .kandinsky(let upscaler): return try upscaler.upscale(image, creativity: creativity, progress: progress)
+        case .fast(let upscaler): return try upscaler.upscale(image, progress: progress)
         }
     }
 }
