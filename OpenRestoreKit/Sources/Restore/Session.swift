@@ -14,6 +14,10 @@ public final class Item: Identifiable {
     fileprivate var result: RGBImage?
     /// Between 0 and 1 while this photo is being worked on.
     public fileprivate(set) var progress: Double?
+    /// The largest face's surroundings, in pixels of the original: what a preview restores and the zoom shows.
+    public let face: CGRect?
+    /// The face area restored on its own, while the whole photo hasn't been.
+    public fileprivate(set) var preview: CGImage?
 
     public var name: String { url.lastPathComponent }
     public var size: String { "\(photo.image.width)×\(photo.image.height)" }
@@ -22,6 +26,16 @@ public final class Item: Identifiable {
         self.url = url
         photo = try Photo(contentsOf: url)
         before = try photo.makeCGImage(photo.image)
+        let image = photo.image
+        face = try photo.faces().first.map { Item.area(around: $0, in: image) }
+    }
+
+    /// A square with room around a face, kept inside the image.
+    static func area(around face: CGRect, in image: RGBImage) -> CGRect {
+        let side = min(Int(max(face.width, face.height) * 1.8), min(image.width, image.height, 256))
+        let left = min(max(Int(face.midX) - side / 2, 0), image.width - side)
+        let top = min(max(Int(face.midY) - side / 2, 0), image.height - side)
+        return CGRect(x: left, y: top, width: side, height: side)
     }
 
     /// The name offered when exporting: the original's, marked as restored, in a format that can be written.
@@ -90,6 +104,27 @@ public final class Session {
                 let sized = result.resized(width: target.width, height: target.height)
                 item.result = sized
                 item.after = try item.photo.makeCGImage(sized)
+            } catch is CancellationError {
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    /// Restores only the face area, a single tile: a minute, not many, to judge the settings by.
+    public func previewSelected() {
+        guard task == nil, let item = selected, let face = item.face else { return }
+        let (model, creativity) = (model, creativity)
+        let crop = item.photo.image.cropped(to: face)
+        item.progress = 0
+        task = Task {
+            defer {
+                item.progress = nil
+                task = nil
+            }
+            do {
+                let result = try await engine.upscale(crop, model: model, creativity: creativity) { _, _ in }
+                item.preview = try item.photo.makeCGImage(result)
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription

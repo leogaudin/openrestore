@@ -7,6 +7,7 @@ struct ContentView: View {
     @Bindable var store: ModelStore
     @State private var isAdding = false
     @State private var showsPanel = true
+    @State private var showsFace = true
 
     var body: some View {
         NavigationSplitView {
@@ -17,7 +18,12 @@ struct ContentView: View {
         } detail: {
             Group {
                 if let item = session.selected {
-                    CompareView(before: item.before, after: item.after).id(item.id)
+                    // The preview exists only for the face, so it is shown there until the whole photo is done.
+                    let previewing = item.after == nil && item.preview != nil
+                    let zoomed = previewing || (showsFace && item.face != nil)
+                    CompareView(before: item.before, after: previewing ? item.preview : item.after,
+                                zoom: zoomed ? item.face : nil, afterIsCrop: previewing)
+                        .id(item.id)
                 } else {
                     ContentUnavailableView("Drop photos here", systemImage: "photo.on.rectangle",
                                            description: Text("They stay on this Mac."))
@@ -35,6 +41,8 @@ struct ContentView: View {
         }
         .toolbar {
             Button("Add Photos…", systemImage: "plus") { isAdding = true }
+            Toggle("Zoom on Face", systemImage: "person.crop.square", isOn: $showsFace)
+                .disabled(session.selected?.face == nil)
             Button("Export…", systemImage: "square.and.arrow.up", action: export)
                 .disabled(session.selected?.after == nil)
             Button("Settings", systemImage: "sidebar.trailing") { showsPanel.toggle() }
@@ -90,6 +98,8 @@ private struct Controls: View {
             if session.isWorking {
                 Button("Stop", action: session.cancel)
             } else {
+                Button("Preview Face", action: session.previewSelected)
+                    .disabled(session.selected?.face == nil || !store.installed.contains(session.model.id))
                 Button("Restore", action: session.restoreSelected)
                     .keyboardShortcut(.defaultAction)
                     .disabled(session.selected == nil || !store.installed.contains(session.model.id))

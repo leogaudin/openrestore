@@ -4,10 +4,20 @@ import SwiftUI
 struct CompareView: View {
     let before: CGImage
     let after: CGImage?
+    /// The part of `before` to fill the view with, or nil for the whole photo. `after` covers the same part
+    /// if it is the whole photo, and is used as it is when `afterIsCrop`.
+    var zoom: CGRect? = nil
+    var afterIsCrop = false
     @State private var divider = 0.5
 
     var body: some View {
-        GeometryReader { space in
+        let before = zoom.flatMap { self.before.cropping(to: $0) } ?? self.before
+        let after = zoom.map { area -> CGImage? in
+            guard let full = self.after, !afterIsCrop else { return self.after }
+            let scale = Double(full.width) / Double(self.before.width)
+            return full.cropping(to: area.applying(.init(scaleX: scale, y: scale)))
+        } ?? self.after
+        return GeometryReader { space in
             let scale = min(space.size.width / Double(before.width), space.size.height / Double(before.height))
             let size = CGSize(width: Double(before.width) * scale, height: Double(before.height) * scale)
             ZStack(alignment: .leading) {

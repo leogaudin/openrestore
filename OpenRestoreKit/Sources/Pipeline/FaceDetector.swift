@@ -19,14 +19,12 @@ extension Photo {
 }
 
 extension RGBImage {
-    /// The square around a face that a quick preview runs on: the face with room around it, kept inside the image.
-    public func square(around face: CGRect, side: Int) -> RGBImage {
-        let w = min(side, width), h = min(side, height)
-        let left = min(max(Int(face.midX) - w / 2, 0), width - w)
-        let top = min(max(Int(face.midY) - h / 2, 0), height - h)
-        var out = RGBImage(width: w, height: h)
-        for y in 0..<h {
-            for x in 0..<w {
+    /// The part of the image inside `area`, which is in whole pixels and inside the image.
+    public func cropped(to area: CGRect) -> RGBImage {
+        let (left, top) = (Int(area.minX), Int(area.minY))
+        var out = RGBImage(width: Int(area.width), height: Int(area.height))
+        for y in 0..<out.height {
+            for x in 0..<out.width {
                 for c in 0..<3 { out[x, y, c] = self[left + x, top + y, c] }
             }
         }

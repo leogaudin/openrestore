@@ -52,6 +52,19 @@ private func picture(in folder: URL) throws -> URL {
         #expect(try Photo(contentsOf: output).image.width == 40)
     }
 
+    @Test func previewsOnlyTheFace() async throws {
+        let session = Session(engine: Doubler())
+        let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")
+        session.add([portrait])
+        let item = try #require(session.selected)
+        let face = try #require(item.face)
+        #expect(face.width == face.height && face.width <= 256)
+        session.previewSelected()
+        await session.finish()
+        #expect(item.preview?.width == Int(face.width) * 2 && item.after == nil)
+    }
+
     @Test func neverExportsOverTheOriginal() async throws {
         let session = Session(engine: Doubler())
         let original = try picture(in: folder)
