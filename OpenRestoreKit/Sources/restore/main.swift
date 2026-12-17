@@ -1,18 +1,26 @@
-// A development tool, not the product: restore <model.mlpackage> <photo> <result> [scale]
+// A development tool, not the product.
 import Foundation
+import Kandinsky
 import Models
 import Pipeline
 
 let arguments = CommandLine.arguments.dropFirst().map { $0 }
 guard arguments.count >= 3 else {
-    print("usage: restore <model.mlpackage> <photo> <result> [scale]")
+    print("""
+    usage: restore <model> <photo> <result> [creativity]
+    <model> is the Real-ESRGAN .mlpackage, or the folder holding the Kandinsky weights.
+    """)
     exit(64)
 }
-let scale = arguments.count > 3 ? Int(arguments[3]) ?? 4 : 4
 let start = Date()
-let model = try await FastUpscaler(package: URL(fileURLWithPath: arguments[0]))
+let model = URL(fileURLWithPath: arguments[0])
 let photo = try Photo(contentsOf: URL(fileURLWithPath: arguments[1]))
-let size = OutputSize.times(scale).pixels(width: photo.image.width, height: photo.image.height, isPro: true)
-let result = try model.upscale(photo.image).resized(width: size.width, height: size.height)
+let result: RGBImage
+if model.pathExtension == "mlpackage" {
+    result = try await FastUpscaler(package: model).upscale(photo.image)
+} else {
+    let creativity = arguments.count > 3 ? Int(arguments[3]) ?? 0 : 0
+    result = try KandinskyUpscaler(folder: model).upscale(photo.image, creativity: creativity)
+}
 try photo.write(result, to: URL(fileURLWithPath: arguments[2]))
-print(String(format: "%d×%d in %.1f s", size.width, size.height, Date().timeIntervalSince(start)))
+print(String(format: "%d×%d in %.1f s", result.width, result.height, Date().timeIntervalSince(start)))

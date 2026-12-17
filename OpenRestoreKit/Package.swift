@@ -9,10 +9,18 @@ let package = Package(
         .library(name: "Pipeline", targets: ["Pipeline"]),
         .library(name: "Models", targets: ["Models"]),
     ],
+    dependencies: [
+        // Pinned exactly: a change in how the models compute should be a deliberate bump.
+        .package(url: "https://github.com/ml-explore/mlx-swift.git", exact: "0.33.1"),
+    ],
     targets: [
         .target(name: "Pipeline"),
         .target(name: "Models", dependencies: ["Pipeline"]),
-        .executableTarget(name: "restore", dependencies: ["Models", "Pipeline"]),
+        .target(name: "Kandinsky", dependencies: ["Pipeline", .product(name: "MLX", package: "mlx-swift"),
+                                                 .product(name: "MLXFast", package: "mlx-swift"),
+                                                 .product(name: "MLXRandom", package: "mlx-swift")]),
+        .testTarget(name: "KandinskyTests", dependencies: ["Kandinsky", "Pipeline"]),
+        .executableTarget(name: "restore", dependencies: ["Kandinsky", "Models", "Pipeline"]),
         .testTarget(name: "PipelineTests", dependencies: ["Pipeline"], resources: [.copy("Fixtures")]),
     ]
 )

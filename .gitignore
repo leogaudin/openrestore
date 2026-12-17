@@ -4,3 +4,4 @@
 DerivedData/
 __pycache__/
 *.log
+*.profraw
