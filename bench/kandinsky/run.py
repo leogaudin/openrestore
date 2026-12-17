@@ -77,6 +77,7 @@ def main():
     stride = int(lq_tile * (1 - OVERLAP))
     up = bicubic_matrix(lq_tile, FACTOR)
 
+    os.makedirs(args.outputs, exist_ok=True)
     for name in args.names or sorted(f for f in os.listdir(args.inputs) if f.endswith(args.suffix + ".png")):
         todo = {c: os.path.join(args.outputs, f"kandinsky-c{c}", name.replace(args.suffix + ".png", ".png")) for c in args.creativity}
         todo = {c: p for c, p in todo.items() if not os.path.exists(p)}
