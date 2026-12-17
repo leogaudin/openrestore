@@ -7,7 +7,7 @@ import Pipeline
 let arguments = CommandLine.arguments.dropFirst().map { $0 }
 guard arguments.count >= 3 else {
     print("""
-    usage: restore <model> <photo> <result> [creativity]
+    usage: openrestore-cli <model> <photo> <result> [creativity]
     <model> is the Real-ESRGAN .mlpackage, or the folder holding the Kandinsky weights.
     """)
     exit(64)

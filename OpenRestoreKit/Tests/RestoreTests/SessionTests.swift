@@ -1,0 +1,72 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Pipeline
+import Testing
+import UniformTypeIdentifiers
+@testable import Restore
+
+private struct Doubler: Upscaling {
+    func upscale(_ image: RGBImage, model: Model, creativity: Int,
+                 progress: @escaping @Sendable (Int, Int) -> Void) async throws -> RGBImage {
+        try Tiler(tileSize: 16, scale: 2).upscale(image, progress: progress) { tile in
+            tile.resized(width: 32, height: 32)
+        }
+    }
+}
+
+private func picture(in folder: URL) throws -> URL {
+    let url = folder.appendingPathComponent("old.png")
+    let context = CGContext(data: nil, width: 20, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+    #expect(CGImageDestinationFinalize(destination))
+    return url
+}
+
+@MainActor @Suite struct SessionTests {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    init() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    @Test func addsRestoresAndExports() async throws {
+        let session = Session(engine: Doubler())
+        let original = try picture(in: folder)
+        session.add([original, original, folder.appendingPathComponent("missing.jpg")])
+        #expect(session.items.count == 1)
+        #expect(session.message == "Couldn't open missing.jpg.")
+        let item = try #require(session.selected)
+        #expect(item.exportName == "old restored.png")
+
+        session.restoreSelected()
+        await session.finish()
+        #expect(item.after?.width == 40 && item.progress == nil && !session.isWorking)
+
+        let output = folder.appendingPathComponent(item.exportName)
+        session.export(item, to: output)
+        #expect(try Photo(contentsOf: output).image.width == 40)
+    }
+
+    @Test func neverExportsOverTheOriginal() async throws {
+        let session = Session(engine: Doubler())
+        let original = try picture(in: folder)
+        let before = try Data(contentsOf: original)
+        session.add([original])
+        session.restoreSelected()
+        await session.finish()
+        session.export(try #require(session.selected), to: original)
+        #expect(try Data(contentsOf: original) == before)
+    }
+
+    @Test func saysWhereAMissingModelGoes() async throws {
+        let session = Session(engine: Engine(modelsFolder: folder))
+        session.add([try picture(in: folder)])
+        session.restoreSelected()
+        await session.finish()
+        #expect(session.message?.contains(folder.path) == true)
+    }
+}

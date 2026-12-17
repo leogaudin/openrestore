@@ -28,8 +28,11 @@ public struct Tiler: Sendable {
         positions(width).count * positions(height).count
     }
 
-    /// - Parameter model: takes a `tileSize` square and returns it `scale` times larger.
-    public func upscale(_ image: RGBImage, model: (RGBImage) throws -> RGBImage) throws -> RGBImage {
+    /// - Parameters:
+    ///   - progress: called before each tile and at the end, with the tiles done and the total.
+    ///   - model: takes a `tileSize` square and returns it `scale` times larger.
+    public func upscale(_ image: RGBImage, progress: ((Int, Int) -> Void)? = nil,
+                        model: (RGBImage) throws -> RGBImage) throws -> RGBImage {
         let side = tileSize * scale
         var out = RGBImage(width: image.width * scale, height: image.height * scale)
         var weights = [Float](repeating: 0, count: out.width * out.height)
@@ -38,6 +41,7 @@ public struct Tiler: Sendable {
         for (row, top) in rows.enumerated() {
             for (column, left) in columns.enumerated() {
                 try Task.checkCancellation()
+                progress?(row * columns.count + column, rows.count * columns.count)
                 let result = try model(tile(of: image, left: left, top: top))
                 precondition(result.width == side && result.height == side, "the model returned the wrong size")
                 let across = window(first: column == 0, last: column == columns.count - 1)
@@ -52,6 +56,7 @@ public struct Tiler: Sendable {
                 }
             }
         }
+        progress?(rows.count * columns.count, rows.count * columns.count)
         for i in weights.indices {
             for c in 0..<3 { out.pixels[i * 3 + c] /= max(weights[i], 1e-6) }
         }

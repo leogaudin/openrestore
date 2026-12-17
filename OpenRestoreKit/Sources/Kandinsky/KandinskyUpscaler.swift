@@ -22,9 +22,10 @@ public final class KandinskyUpscaler {
         Memory.cacheLimit = 512 * 1024 * 1024
     }
 
-    public func upscale(_ image: RGBImage, creativity: Int = 0) throws -> RGBImage {
+    public func upscale(_ image: RGBImage, creativity: Int = 0,
+                        progress: ((Int, Int) -> Void)? = nil) throws -> RGBImage {
         precondition(Self.timesteps.indices.contains(creativity), "Creativity goes from 0 to 8")
-        return try Self.tiler.upscale(image) { run($0, timestep: Self.timesteps[creativity]) }
+        return try Self.tiler.upscale(image, progress: progress) { run($0, timestep: Self.timesteps[creativity]) }
     }
 
     private func run(_ tile: RGBImage, timestep: Float) -> RGBImage {

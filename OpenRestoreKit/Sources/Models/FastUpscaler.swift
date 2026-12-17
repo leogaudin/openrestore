@@ -12,8 +12,8 @@ public struct FastUpscaler {
         model = try await MLModel.load(contentsOf: compiled, configuration: MLModelConfiguration())
     }
 
-    public func upscale(_ image: RGBImage) throws -> RGBImage {
-        try Self.tiler.upscale(image, model: run)
+    public func upscale(_ image: RGBImage, progress: ((Int, Int) -> Void)? = nil) throws -> RGBImage {
+        try Self.tiler.upscale(image, progress: progress, model: run)
     }
 
     private func run(_ tile: RGBImage) throws -> RGBImage {

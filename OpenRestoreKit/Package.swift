@@ -8,6 +8,7 @@ let package = Package(
     products: [
         .library(name: "Pipeline", targets: ["Pipeline"]),
         .library(name: "Models", targets: ["Models"]),
+        .library(name: "Restore", targets: ["Restore"]),
     ],
     dependencies: [
         // Pinned exactly: a change in how the models compute should be a deliberate bump.
@@ -20,7 +21,9 @@ let package = Package(
                                                  .product(name: "MLXFast", package: "mlx-swift"),
                                                  .product(name: "MLXRandom", package: "mlx-swift")]),
         .testTarget(name: "KandinskyTests", dependencies: ["Kandinsky", "Pipeline"]),
-        .executableTarget(name: "restore", dependencies: ["Kandinsky", "Models", "Pipeline"]),
+        .target(name: "Restore", dependencies: ["Kandinsky", "Models", "Pipeline"]),
+        .testTarget(name: "RestoreTests", dependencies: ["Restore", "Pipeline"]),
+        .executableTarget(name: "openrestore-cli", dependencies: ["Kandinsky", "Models", "Pipeline"]),
         .testTarget(name: "PipelineTests", dependencies: ["Pipeline"], resources: [.copy("Fixtures")]),
     ]
 )
