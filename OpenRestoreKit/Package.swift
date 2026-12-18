@@ -25,7 +25,7 @@ let package = Package(
                                                .product(name: "MLXRandom", package: "mlx-swift")]),
         .testTarget(name: "SeedVR2Tests", dependencies: ["SeedVR2", "Pipeline"]),
         .testTarget(name: "KandinskyTests", dependencies: ["Kandinsky", "Pipeline"]),
-        .target(name: "Restore", dependencies: ["Kandinsky", "Models", "Pipeline"]),
+        .target(name: "Restore", dependencies: ["Kandinsky", "SeedVR2", "Models", "Pipeline"]),
         .testTarget(name: "RestoreTests", dependencies: ["Restore", "Pipeline"]),
         .executableTarget(name: "openrestore-cli", dependencies: ["Kandinsky", "SeedVR2", "Models", "Pipeline"]),
         .testTarget(name: "PipelineTests", dependencies: ["Pipeline"], resources: [.copy("Fixtures")]),

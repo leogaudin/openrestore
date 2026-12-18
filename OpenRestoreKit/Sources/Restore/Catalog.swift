@@ -18,6 +18,8 @@ public struct Model: Sendable, Identifiable, Equatable {
     public enum Engine: Sendable, Equatable {
         /// The transformer's file name.
         case kandinsky(transformer: String)
+        /// SeedVR2 7B, quantized to this many bits.
+        case seedvr2(bits: Int)
         /// The Core ML package's folder name.
         case realESRGAN(package: String)
     }
@@ -39,6 +41,11 @@ extension Model {
                   revision: "a50582d176692f5ae4a119be1236aeb5f4fcdaf8", path: path, bytes: bytes, sha256: sha256)
     }
 
+    private static func seedvr2File(_ path: String, _ bytes: Int64, _ sha256: String) -> ModelFile {
+        ModelFile(repository: "leogaudin/seedvr2-7b-4bit-mlx", revision: "a76040d7bb0a6634660093596921ec7ba0f3d83e", path: path, bytes: bytes,
+                  sha256: sha256)
+    }
+
     private static func fastFile(_ path: String, _ bytes: Int64, _ sha256: String) -> ModelFile {
         ModelFile(repository: "leogaudin/real-esrgan-x4plus-coreml",
                   revision: "57b2c9ee1238ddd484eb9385a1cf84d91f34ce22",
@@ -58,8 +65,26 @@ extension Model {
         "c969cd834be03ad71216d114c611f2c344c65c65bba2fd0169ca48d6e2bfb4ce",
         file: "transformer-mlx-q4-convrot.safetensors")
 
+    public static let seedvr2 = Model(
+        id: "seedvr2-q4", name: "SeedVR2 7B, 4-bit",
+        detail: "Sharp, natural faces; slower and bigger than Kandinsky.",
+        engine: .seedvr2(bits: 4),
+        files: [
+            seedvr2File("transformer/0.safetensors", 2_130_692_977,
+                        "ac398fa0983edca076627fd4dc8bb13cd9ea4094c60d56ca3b852b31f83a31ff"),
+            seedvr2File("transformer/1.safetensors", 2_147_202_171,
+                        "2773096ae8d324c69f8816789221e9344c06c8951bf6a3db049347b1d22c8759"),
+            seedvr2File("transformer/2.safetensors", 361_536_118,
+                        "a520462eac3e3a3711db5aac0340093e501ebaaaddb6afe284f7d8ecdad6e9df"),
+            seedvr2File("vae/0.safetensors", 498_312_006,
+                        "df03120c5c02d862dd0b78c42cc58b9dce3c7b28252ac9604e7544ddcd14e37c"),
+            seedvr2File("pos_emb.safetensors", 594_008,
+                        "d2e06cadb10f1f149b5aa781185b250eb60f0e64327f12efd17886cecc9c2984"),
+        ])
+
     public static let all: [Model] = [
         recommended,
+        seedvr2,
         kandinsky("kandinsky-q3q4", "Kandinsky, 3 and 4-bit", "A smaller download. Experimental.", 1_949_850_960,
                   "0803a050f71f5aec79e612b2805ecb61248e5ad4a33ed3b931be013215dba046",
                   file: "transformer-mlx-q3q4-mixed-convrot.safetensors"),

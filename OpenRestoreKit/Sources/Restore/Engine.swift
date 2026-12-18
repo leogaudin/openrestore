@@ -2,6 +2,7 @@ import Foundation
 import Kandinsky
 import Models
 import Pipeline
+import SeedVR2
 
 /// Enlarges pixels. The app uses `Engine`; tests stand in for it.
 public protocol Upscaling: Sendable {
@@ -22,6 +23,7 @@ public actor Engine: Upscaling {
 
     private enum Loaded {
         case kandinsky(KandinskyUpscaler)
+        case seedvr2(SeedVR2Upscaler)
         case fast(FastUpscaler)
     }
 
@@ -41,12 +43,15 @@ public actor Engine: Upscaling {
             switch model.engine {
             case .kandinsky(let transformer):
                 loaded = (model.id, .kandinsky(try KandinskyUpscaler(folder: home, transformer: transformer)))
+            case .seedvr2(let bits):
+                loaded = (model.id, .seedvr2(try SeedVR2Upscaler(folder: home, bits: bits)))
             case .realESRGAN(let package):
                 loaded = (model.id, .fast(try await FastUpscaler(package: home.appending(path: package))))
             }
         }
         switch loaded!.upscaler {
         case .kandinsky(let upscaler): return try upscaler.upscale(image, creativity: creativity, progress: progress)
+        case .seedvr2(let upscaler): return try upscaler.upscale(image, progress: progress)
         case .fast(let upscaler): return try upscaler.upscale(image, progress: progress)
         }
     }
