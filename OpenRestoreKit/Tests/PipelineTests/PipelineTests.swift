@@ -128,6 +128,28 @@ private func doubled(_ image: RGBImage) -> RGBImage {
         #expect(out.width == want.width && out.height == want.height)
         #expect(zip(out.pixels, want.pixels).allSatisfy { abs($0 - $1) < 1e-4 })
     }
+
+    @Test(arguments: [(5, 3), (41, 23)])
+    func threePassesGiveTheSameAsOne(size: (Int, Int)) throws {
+        var image = RGBImage(width: size.0, height: size.1)
+        for i in image.pixels.indices { image.pixels[i] = Float((i * 37) % 101) / 100 }
+        let tiler = Tiler(tileSize: 16, scale: 2)
+        var order = [String]()
+        var last = 0
+        let out = try tiler.upscale(image, progress: { done, total in
+            #expect(done >= last && done <= total)
+            last = done
+        }, prepare: { tile -> RGBImage in order.append("prepare"); return tile },
+           process: { order.append("process"); return $0 },
+           finish: { order.append("finish"); return doubled($0) })
+        let want = try tiler.upscale(image, model: doubled)
+        #expect(out == want)
+        // Every tile goes through each pass before the next pass starts.
+        let n = tiler.tileCount(width: size.0, height: size.1)
+        #expect(order == Array(repeating: "prepare", count: n) + Array(repeating: "process", count: n)
+            + Array(repeating: "finish", count: n))
+        #expect(last == n * 10)
+    }
 }
 
 @Suite struct FolderQueueTests {

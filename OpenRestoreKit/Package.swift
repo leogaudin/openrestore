@@ -20,10 +20,14 @@ let package = Package(
         .target(name: "Kandinsky", dependencies: ["Pipeline", .product(name: "MLX", package: "mlx-swift"),
                                                  .product(name: "MLXFast", package: "mlx-swift"),
                                                  .product(name: "MLXRandom", package: "mlx-swift")]),
+        .target(name: "SeedVR2", dependencies: ["Pipeline", .product(name: "MLX", package: "mlx-swift"),
+                                               .product(name: "MLXFast", package: "mlx-swift"),
+                                               .product(name: "MLXRandom", package: "mlx-swift")]),
+        .testTarget(name: "SeedVR2Tests", dependencies: ["SeedVR2", "Pipeline"]),
         .testTarget(name: "KandinskyTests", dependencies: ["Kandinsky", "Pipeline"]),
         .target(name: "Restore", dependencies: ["Kandinsky", "Models", "Pipeline"]),
         .testTarget(name: "RestoreTests", dependencies: ["Restore", "Pipeline"]),
-        .executableTarget(name: "openrestore-cli", dependencies: ["Kandinsky", "Models", "Pipeline"]),
+        .executableTarget(name: "openrestore-cli", dependencies: ["Kandinsky", "SeedVR2", "Models", "Pipeline"]),
         .testTarget(name: "PipelineTests", dependencies: ["Pipeline"], resources: [.copy("Fixtures")]),
     ]
 )

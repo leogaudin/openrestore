@@ -3,12 +3,13 @@ import Foundation
 import Kandinsky
 import Models
 import Pipeline
+import SeedVR2
 
 let arguments = CommandLine.arguments.dropFirst().map { $0 }
 guard arguments.count >= 3 else {
     print("""
     usage: openrestore-cli <model> <photo> <result> [creativity] [transformer file]
-    <model> is the Real-ESRGAN .mlpackage, or the folder holding the Kandinsky weights.
+    <model> is the Real-ESRGAN .mlpackage, the folder holding the Kandinsky weights, or the SeedVR2 folder.
     """)
     exit(64)
 }
@@ -18,6 +19,10 @@ let photo = try Photo(contentsOf: URL(fileURLWithPath: arguments[1]))
 let result: RGBImage
 if model.pathExtension == "mlpackage" {
     result = try await FastUpscaler(package: model).upscale(photo.image)
+} else if FileManager.default.fileExists(atPath: model.appendingPathComponent("pos_emb.safetensors").path) {
+    // SeedVR2: the fourth argument is the number of steps.
+    let steps = arguments.count > 3 ? Int(arguments[3]) ?? 1 : 1
+    result = try SeedVR2Upscaler(folder: model).upscale(photo.image, steps: steps)
 } else {
     let creativity = arguments.count > 3 ? Int(arguments[3]) ?? 0 : 0
     let transformer = arguments.count > 4 ? arguments[4] : "transformer-mlx-q4-convrot.safetensors"
