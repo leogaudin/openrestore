@@ -18,14 +18,17 @@ struct Stage: View {
     @Bindable var item: Item
 
     var body: some View {
-        Group {
-            switch item.phase {
-            case .prepare: PrepareView(session: session, store: store, item: item)
-            case .working: WorkingView(session: session, item: item)
-            case .review: ReviewView(item: item)
+        VStack(spacing: 0) {
+            Steps(current: item.phase.rawValue).padding(.top, 12)
+            Group {
+                switch item.phase {
+                case .prepare: PrepareView(session: session, store: store, item: item)
+                case .working: WorkingView(session: session, item: item)
+                case .review: ReviewView(item: item)
+                }
             }
+            .transition(.opacity)
         }
-        .transition(.opacity)
         .animation(.smooth(duration: 0.35), value: item.phase)
     }
 }
@@ -225,7 +228,16 @@ struct ModelSheet: View {
                 .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.bottom, 14)
             ScrollView {
                 VStack(spacing: 8) {
-                    ForEach(Model.all) { Card(model: $0, session: session, store: store) }
+                    ForEach(Model.all.filter { !$0.isExperimental }) { Card(model: $0, session: session, store: store) }
+                    DisclosureGroup("Smaller Kandinsky downloads") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("The recommended Kandinsky stores each of its numbers in 4 bits. These store some in 3 bits instead: a smaller download, and a little less faithful. They are experimental.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            ForEach(Model.all.filter(\.isExperimental)) { Card(model: $0, session: session, store: store) }
+                        }
+                        .padding(.top, 8)
+                    }
+                    .padding(.top, 6)
                 }
                 .padding(.horizontal, 24).padding(.vertical, 4)
             }

@@ -37,9 +37,6 @@ struct ContentView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                if let item = session.selected { Steps(current: item.phase.rawValue) }
-            }
             ToolbarItemGroup(placement: .primaryAction) { actions }
             ToolbarItem(placement: .primaryAction) {
                 Button("Options", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("Show or hide the options")
@@ -81,8 +78,8 @@ struct ContentView: View {
             case .working:
                 EmptyView()
             case .review:
-                Button("Restore Again…") { item.isAdjusting = true }
-                Button("Export…") { export(item) }.buttonStyle(.borderedProminent)
+                Button("Restore Again") { item.isAdjusting = true }
+                Button("Export") { export(item) }.buttonStyle(.borderedProminent)
             }
         }
     }
@@ -158,7 +155,7 @@ private struct Welcome: View {
             Text("OpenRestore").font(.system(size: 30, weight: .semibold))
             Text("Bring old photos back. Everything stays on this Mac.")
                 .font(.system(size: 14)).foregroundStyle(.secondary)
-            Button("Choose Photos…", action: add).buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)
+            Button("Choose Photos", action: add).buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)
             Text("or drop them anywhere in this window").font(.caption).foregroundStyle(.tertiary)
         }
     }

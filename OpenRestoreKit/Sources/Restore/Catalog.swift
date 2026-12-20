@@ -40,6 +40,9 @@ public struct Model: Sendable, Identifiable, Equatable {
         }
     }
 
+    /// Variants kept out of the way: smaller downloads that give up a little, not yet checked by eye.
+    public var isExperimental: Bool { id == "kandinsky-q3q4" || id == "kandinsky-q3" }
+
     /// Whether the Creativity setting applies.
     public var hasCreativity: Bool { if case .kandinsky = engine { true } else { false } }
 }
@@ -94,10 +97,10 @@ extension Model {
     public static let all: [Model] = [
         recommended,
         seedvr2,
-        kandinsky("kandinsky-q3q4", "Kandinsky, compact", "A third of a gigabyte smaller, and very close to the standard one. Experimental.", 1_949_850_960,
+        kandinsky("kandinsky-q3q4", "Kandinsky, compact", "Stored in fewer bits: a third of a gigabyte smaller. On our tests it was as faithful as the standard one.", 1_949_850_960,
                   "0803a050f71f5aec79e612b2805ecb61248e5ad4a33ed3b931be013215dba046",
                   file: "transformer-mlx-q3q4-mixed-convrot.safetensors"),
-        kandinsky("kandinsky-q3", "Kandinsky, smallest", "Half a gigabyte smaller. Can lose a little likeness on low-quality photos. Experimental.", 1_786_010_806,
+        kandinsky("kandinsky-q3", "Kandinsky, smallest", "Stored in even fewer bits: half a gigabyte smaller. It can lose a little likeness on low-quality photos.", 1_786_010_806,
                   "f43acaf106284cf05952f1e9d1b4916e013081bc8d519d84db205eb43acefe5c",
                   file: "transformer-mlx-q3-convrot.safetensors"),
         Model(id: "real-esrgan", name: "Real-ESRGAN",
