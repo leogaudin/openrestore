@@ -88,6 +88,7 @@ struct Inspector: View {
             }
         }
         Group2("Export") {
+          VStack(alignment: .leading, spacing: 18) {
             Menu {
                 Picker("Format", selection: Binding(
                     get: { session.exportType?.identifier ?? "original" },
@@ -121,10 +122,13 @@ struct Inspector: View {
                     Text("16-bit").tag("16")
                 }
                 .pickerStyle(.segmented)
-                Note("16 bits keep finer gradients, in a much bigger file.")
+                Note("16 bits keep finer gradients, in a much bigger file.").padding(.top, -8)
             }
-            Toggle("Keep metadata", isOn: $session.keepsMetadata).toggleStyle(.switch).tint(Palette.accent)
-            Note("Date, camera, location and the rest of what the original carries.")
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Keep metadata", isOn: $session.keepsMetadata).toggleStyle(.switch).tint(Palette.accent)
+                Note("Date, camera, location and the rest of what the original carries.")
+            }
+          }
         }
     }
 
@@ -153,7 +157,7 @@ private struct Group2<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(title.uppercased()).font(.mono(10.5, .medium)).tracking(0.9).foregroundStyle(.secondary)
             content
         }

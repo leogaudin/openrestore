@@ -305,7 +305,7 @@ private struct Sidebar: View {
                 .padding(.horizontal, 8)
             }
             .overlay {
-                if session.items.isEmpty { Text("No photos yet").font(.caption).foregroundStyle(.tertiary) }
+                if session.items.isEmpty { Text("No photos yet").font(.caption).foregroundStyle(.tertiary).lineLimit(1).fixedSize() }
             }
             Button(action: add) {
                 Label("Add Photos", systemImage: "plus").frame(maxWidth: .infinity)
