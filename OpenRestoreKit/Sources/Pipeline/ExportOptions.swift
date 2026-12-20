@@ -9,12 +9,18 @@ public struct ExportOptions: Equatable, Sendable {
     public var quality = 0.95
     /// Keeps the original's date, camera, place and the like.
     public var keepsMetadata = true
+    /// 16 bits a colour (true) or 8 (false), where the format can hold 16; nil follows the original.
+    public var sixteenBit: Bool?
 
-    public init(type: UTType, quality: Double = 0.95, keepsMetadata: Bool = true) {
+    public init(type: UTType, quality: Double = 0.95, keepsMetadata: Bool = true, sixteenBit: Bool? = nil) {
         self.type = type
         self.quality = quality
         self.keepsMetadata = keepsMetadata
+        self.sixteenBit = sixteenBit
     }
+
+    /// PNG and TIFF can hold 16 bits a colour: finer gradients, much bigger files.
+    public var supportsSixteenBit: Bool { type == .png || type == .tiff }
 
     public var isLossy: Bool { type == .jpeg || type == .heic }
 

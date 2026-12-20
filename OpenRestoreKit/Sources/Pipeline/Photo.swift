@@ -79,7 +79,7 @@ public struct Photo: @unchecked Sendable {
 
         guard let destination = CGImageDestinationCreateWithURL(partial as CFURL, options.type.identifier as CFString, 1, nil)
         else { throw PhotoError.unwritable }
-        let cgImage = try makeCGImage(result)
+        let cgImage = try makeCGImage(result, deep: options.supportsSixteenBit ? options.sixteenBit : nil)
         let properties = [kCGImageDestinationLossyCompressionQuality: options.quality] as CFDictionary
         if options.keepsMetadata, let metadata, let copy = CGImageMetadataCreateMutableCopy(metadata) {
             // The pixels are already upright, and their size has changed.
@@ -99,7 +99,7 @@ public struct Photo: @unchecked Sendable {
     }
 
     /// `pixels` in this photo's colour space, for showing or writing.
-    public func makeCGImage(_ result: RGBImage) throws -> CGImage {
+    public func makeCGImage(_ result: RGBImage, deep: Bool? = nil) throws -> CGImage {
         var rgba = [Float](repeating: 1, count: result.width * result.height * 4)
         for i in 0..<(result.width * result.height) {
             for c in 0..<3 { rgba[i * 4 + c] = min(max(result.pixels[i * 3 + c], 0), 1) }
@@ -113,6 +113,7 @@ public struct Photo: @unchecked Sendable {
         else { throw PhotoError.unwritable }
 
         let gray = fileSpace.model == .monochrome
+        let isDeep = deep ?? self.isDeep
         let bits = isDeep ? 16 : 8
         let alpha = gray ? CGImageAlphaInfo.none : .noneSkipLast
         let order: CGBitmapInfo = isDeep ? .byteOrder16Little : []

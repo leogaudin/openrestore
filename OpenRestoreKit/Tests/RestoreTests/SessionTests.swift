@@ -96,6 +96,11 @@ private func picture(in folder: URL) throws -> URL {
         session.export(item, to: output)
         let source = try #require(CGImageSourceCreateWithURL(output as CFURL, nil))
         #expect(CGImageSourceGetType(source) as String? == UTType.tiff.identifier)
+        session.exportSixteenBit = true
+        let deep = folder.appendingPathComponent("deep.tiff")
+        session.export(item, to: deep)
+        let deepSource = try #require(CGImageSourceCreateWithURL(deep as CFURL, nil))
+        #expect(try #require(CGImageSourceCreateImageAtIndex(deepSource, 0, nil)).bitsPerComponent == 16)
         #expect(!ExportOptions.formats.isEmpty && ExportOptions(type: .jpeg).isLossy && !ExportOptions(type: .png).isLossy)
     }
 

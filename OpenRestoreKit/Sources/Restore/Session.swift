@@ -94,6 +94,8 @@ public final class Session {
     public var exportType: UTType?
     public var exportQuality = 0.95
     public var keepsMetadata = true
+    /// nil follows the original.
+    public var exportSixteenBit: Bool?
     public var message: String?
     public var isWorking: Bool { task != nil }
     public var selected: Item? { items.first { $0.id == selection } }
@@ -246,7 +248,7 @@ public final class Session {
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             let type = exportType ?? item.originalType
             try item.photo.write(result, to: url, options: ExportOptions(type: type, quality: exportQuality,
-                                                                         keepsMetadata: keepsMetadata))
+                                                                         keepsMetadata: keepsMetadata, sixteenBit: exportSixteenBit))
         } catch {
             message = "Couldn't export \(item.name)."
         }
