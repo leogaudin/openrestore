@@ -16,19 +16,17 @@ struct Stage: View {
     @Bindable var session: Session
     let store: ModelStore
     @Bindable var item: Item
+    let zoom: ZoomState
 
     var body: some View {
-        VStack(spacing: 0) {
-            Steps(current: item.phase.rawValue).padding(.top, 12)
-            Group {
-                switch item.phase {
-                case .prepare: PrepareView(session: session, store: store, item: item)
-                case .working: WorkingView(session: session, item: item)
-                case .review: ReviewView(item: item)
-                }
+        Group {
+            switch item.phase {
+            case .prepare: PrepareView(session: session, store: store, item: item, zoom: zoom)
+            case .working: WorkingView(session: session, item: item)
+            case .review: ReviewView(item: item, zoom: zoom)
             }
-            .transition(.opacity)
         }
+        .transition(.opacity)
         .animation(.smooth(duration: 0.35), value: item.phase)
     }
 }
@@ -39,13 +37,14 @@ private struct PrepareView: View {
     @Bindable var session: Session
     let store: ModelStore
     @Bindable var item: Item
+    let zoom: ZoomState
 
     private var installed: Bool { store.installed.contains(session.model.id) }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             if item.showsPreview, let area = item.previewArea, let preview = item.preview, let crop = item.before.cropping(to: area) {
-                CompareView(before: crop, after: preview)
+                CompareView(before: crop, after: preview, zoom: zoom).padding(.bottom, 64)
                 FloatingBar {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("This area, with \(session.model.name)").font(.headline)
@@ -90,7 +89,7 @@ private struct PrepareView: View {
                 if case .active = phase { NSCursor.crosshair.set() } else { NSCursor.arrow.set() }
             }
         }
-        .padding(.horizontal, 28).padding(.vertical, 28)
+        .padding(.horizontal, 28).padding(.top, 28).padding(.bottom, item.isChoosingArea ? 92 : 28)
     }
 
     private func selector(size: CGSize, scale: Double) -> some View {
@@ -199,13 +198,17 @@ private struct Tips: View {
 
 private struct ReviewView: View {
     @Bindable var item: Item
+    let zoom: ZoomState
 
     var body: some View {
         ZStack(alignment: .bottom) {
             if let after = item.after {
-                CompareView(before: item.before, after: after)
+                CompareView(before: item.before, after: after, zoom: zoom).padding(.bottom, 64)
                 FloatingBar {
-                    Label("Restored", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Palette.accent)
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.accent)
+                        Text("Restored").font(.headline)
+                    }
                     Text("\(item.restoredWith ?? "") · \(after.width)×\(after.height) pixels")
                         .font(.mono(12)).foregroundStyle(.secondary)
                 }

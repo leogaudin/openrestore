@@ -254,3 +254,37 @@ public final class Session {
         }
     }
 }
+
+#if DEBUG
+/// Puts a photo in a given stage without a model, to look at the window. Debug builds only.
+extension Session {
+    public enum DebugStage: String { case prepare, selecting, area, working, review }
+
+    public func debugShow(_ stage: DebugStage) {
+        guard let item = selected else { return }
+        let image = item.photo.image
+        let big = image.resized(width: image.width * 2, height: image.height * 2)
+        switch stage {
+        case .prepare: break
+        case .selecting:
+            item.isChoosingArea = true
+            item.selection = item.area(from: CGPoint(x: Double(image.width) * 0.3, y: Double(image.height) * 0.2),
+                                       to: CGPoint(x: Double(image.width) * 0.7, y: Double(image.height) * 0.5))
+        case .area:
+            let area = item.area(from: CGPoint(x: Double(image.width) * 0.3, y: Double(image.height) * 0.2),
+                                 to: CGPoint(x: Double(image.width) * 0.7, y: Double(image.height) * 0.5))
+            item.previewArea = area
+            item.preview = try? item.photo.makeCGImage(image.cropped(to: area).resized(width: Int(area.width) * 2, height: Int(area.height) * 2))
+            item.showsPreview = true
+        case .working:
+            item.activity = .restoring
+            item.progress = 0.42
+            item.startedAt = Date().addingTimeInterval(-95)
+        case .review:
+            item.result = big
+            item.after = try? item.photo.makeCGImage(big)
+            item.restoredWith = model.name
+        }
+    }
+}
+#endif

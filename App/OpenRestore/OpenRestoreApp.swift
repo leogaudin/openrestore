@@ -16,7 +16,7 @@ struct OpenRestoreApp: App {
                 .preferredColorScheme(appearance.scheme)
                 .onOpenURL { session.add([$0]) }
         }
-        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowStyle(.hiddenTitleBar)
 
         Settings {
             SettingsView().preferredColorScheme(appearance.scheme)

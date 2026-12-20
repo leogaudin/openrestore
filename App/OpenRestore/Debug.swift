@@ -1,0 +1,48 @@
+#if DEBUG
+import AppKit
+import Restore
+import SwiftUI
+
+/// Lets a developer, or a script, open the app in a given state and take a picture of its window:
+///
+///     OpenRestore -debugPhoto <file> -debugStage prepare|selecting|area|working|review
+///                 -debugSnapshot <name> -debugSize 1280x800 -debugZoom 3 -appearance dark|light
+///
+/// The app is sandboxed, so the photo and the picture both live in its own temporary folder
+/// (`~/Library/Containers/<id>/Data/tmp`). Debug builds only.
+@MainActor
+enum Debug {
+    static func run(session: Session, zoom: ZoomState) async {
+        let defaults = UserDefaults.standard
+        guard let photo = defaults.string(forKey: "debugPhoto") else { return }
+        session.add([URL(fileURLWithPath: photo)])
+        try? await Task.sleep(for: .milliseconds(400))
+        if let window = NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.windows.first {
+            if let size = defaults.string(forKey: "debugSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+                window.setContentSize(CGSize(width: size[0], height: size[1]))
+                window.center()
+            }
+        }
+        if let name = defaults.string(forKey: "debugStage"), let stage = Session.DebugStage(rawValue: name) {
+            session.debugShow(stage)
+        }
+        if let level = defaults.string(forKey: "debugZoom").flatMap(Double.init) {
+            try? await Task.sleep(for: .milliseconds(300))
+            zoom.set(level)
+        }
+        guard let name = defaults.string(forKey: "debugSnapshot") else { return }
+        try? await Task.sleep(for: .milliseconds(1800))
+        snapshot(to: name)
+        NSApp.terminate(nil)
+    }
+
+    private static func snapshot(to name: String) {
+        guard let window = NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.windows.first,
+              let frame = window.contentView?.superview else { return }
+        let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds)!
+        frame.cacheDisplay(in: frame.bounds, to: rep)
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: name + ".png")
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+}
+#endif

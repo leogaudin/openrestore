@@ -1,15 +1,17 @@
+import AppKit
 import SwiftUI
 
 /// The original and the restored photo, with a divider to drag between them, and a zoom to look closely.
+/// Zoom with the top bar, a pinch, or ⌥/⌘ and the scroll wheel; drag to move around once zoomed in.
 struct CompareView: View {
     let before: CGImage
     let after: CGImage
+    @Bindable var zoom: ZoomState
     @State private var divider = 0.0
     @State private var revealed = false
-    @State private var zoom = 1.0
-    @State private var offset = CGSize.zero
     @State private var panStart = CGSize.zero
-    @State private var pinchStart: Double?
+    @State private var hovering = false
+    @State private var monitor: Any?
     private enum Drag { case divider, pan }
     @State private var drag: Drag?
 
@@ -27,73 +29,67 @@ struct CompareView: View {
             }
             .photoFrame()
             .contentShape(.rect)
+            .onHover { hovering = $0 }
+            .onAppear { zoom.photoSize = size }
+            .onChange(of: size) { zoom.photoSize = $1 }
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 if drag == nil {
                     let near = abs(value.startLocation.x - size.width * divider) < 28
-                    drag = near || zoom == 1 ? .divider : .pan
-                    panStart = offset
+                    drag = near || zoom.level == 1 ? .divider : .pan
+                    panStart = zoom.offset
                 }
                 switch drag {
                 case .divider:
                     revealed = true
                     divider = min(max(value.location.x / size.width, 0), 1)
                 case .pan:
-                    offset = clamped(CGSize(width: panStart.width + value.translation.width,
-                                            height: panStart.height + value.translation.height), size)
+                    zoom.offset = zoom.clamped(CGSize(width: panStart.width + value.translation.width,
+                                                      height: panStart.height + value.translation.height))
                 case nil: break
                 }
             }.onEnded { _ in drag = nil })
-            .simultaneousGesture(MagnifyGesture().onChanged { value in
-                let start = pinchStart ?? zoom
-                pinchStart = start
-                setZoom(start * value.magnification, size)
-            }.onEnded { _ in pinchStart = nil })
             .accessibilityElement()
             .accessibilityLabel("Before and after")
             .accessibilityValue("\(Int(divider * 100)) percent original")
             .accessibilityAdjustableAction { direction in
                 divider = min(max(divider + (direction == .increment ? 0.1 : -0.1), 0), 1)
             }
-            .overlay(alignment: .bottomLeading) { zoomControls(size) }
         }
         .padding(28)
         .onAppear {
+            zoom.reset()
             // The restored photo is shown first, then the original is swept in to the middle.
             withAnimation(.easeInOut(duration: 1.1).delay(0.25)) { if !revealed { divider = 0.5 } }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.magnify, .scrollWheel]) { event in
+                MainActor.assumeIsolated { handle(event) } ? nil : event
+            }
+        }
+        .onDisappear { monitor.map(NSEvent.removeMonitor) }
+    }
+
+    /// A pinch, or the wheel with ⌥ or ⌘, zooms; the wheel alone moves a zoomed photo around.
+    private func handle(_ event: NSEvent) -> Bool {
+        guard hovering else { return false }
+        switch event.type {
+        case .magnify:
+            zoom.set(zoom.level * (1 + event.magnification))
+            return true
+        case .scrollWheel:
+            if event.modifierFlags.contains(.option) || event.modifierFlags.contains(.command) {
+                zoom.set(zoom.level * exp(event.scrollingDeltaY * 0.01))
+                return true
+            }
+            guard zoom.level > 1 else { return false }
+            zoom.offset = zoom.clamped(CGSize(width: zoom.offset.width + event.scrollingDeltaX,
+                                              height: zoom.offset.height + event.scrollingDeltaY))
+            return true
+        default:
+            return false
         }
     }
 
     private func zoomed(_ image: CGImage, _ size: CGSize) -> some View {
-        pictureView(image, size).scaleEffect(zoom).offset(offset)
-    }
-
-    private func clamped(_ offset: CGSize, _ size: CGSize) -> CGSize {
-        let limit = CGSize(width: size.width * (zoom - 1) / 2, height: size.height * (zoom - 1) / 2)
-        return CGSize(width: min(max(offset.width, -limit.width), limit.width),
-                      height: min(max(offset.height, -limit.height), limit.height))
-    }
-
-    private func setZoom(_ value: Double, _ size: CGSize) {
-        zoom = min(max(value, 1), 8)
-        offset = clamped(offset, size)
-    }
-
-    private func zoomControls(_ size: CGSize) -> some View {
-        HStack(spacing: 2) {
-            Button { withAnimation(.snappy) { setZoom(zoom / 1.5, size) } } label: { Image(systemName: "minus") }
-                .keyboardShortcut("-", modifiers: .command).help("Zoom out")
-            Button { withAnimation(.snappy) { zoom = 1; offset = .zero } } label: {
-                Text(zoom, format: .percent.precision(.fractionLength(0))).font(.mono(12)).frame(width: 48)
-            }
-            .keyboardShortcut("0", modifiers: .command).help("Fit the photo")
-            Button { withAnimation(.snappy) { setZoom(zoom * 1.5, size) } } label: { Image(systemName: "plus") }
-                .keyboardShortcut("=", modifiers: .command).help("Zoom in")
-        }
-        .buttonStyle(.plain).font(.system(size: 12, weight: .medium))
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(Palette.panel.opacity(0.94), in: .rect(cornerRadius: Palette.radius))
-        .overlay(RoundedRectangle(cornerRadius: Palette.radius).stroke(Palette.hairline))
-        .padding(10)
+        pictureView(image, size).scaleEffect(zoom.level).offset(zoom.offset)
     }
 
     private func label(_ text: String) -> some View {

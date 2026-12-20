@@ -32,7 +32,7 @@ struct Primary: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 13, weight: .semibold)).lineLimit(1)
             .foregroundStyle(Palette.onAccent)
             .padding(.horizontal, 16).frame(height: 32)
             .background(Palette.accent.opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.35),
@@ -46,7 +46,7 @@ struct Secondary: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: 13, weight: .medium)).lineLimit(1)
             .foregroundStyle(highlighted ? Palette.accent : Color.primary)
             .padding(.horizontal, 14).frame(height: 32)
             .background(Color.primary.opacity(configuration.isPressed ? 0.10 : 0.0), in: .rect(cornerRadius: Palette.radius))

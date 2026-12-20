@@ -4,39 +4,82 @@ import Restore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// How far the comparison is zoomed in, shared by the top bar's controls and the photo.
+@MainActor @Observable
+final class ZoomState {
+    var level = 1.0
+    var offset = CGSize.zero
+    /// The photo's size on screen at 100%.
+    var photoSize = CGSize.zero
+
+    func set(_ value: Double) {
+        level = min(max(value, 1), 10)
+        offset = clamped(offset)
+    }
+
+    func clamped(_ offset: CGSize) -> CGSize {
+        let limit = CGSize(width: photoSize.width * (level - 1) / 2, height: photoSize.height * (level - 1) / 2)
+        return CGSize(width: min(max(offset.width, -limit.width), limit.width),
+                      height: min(max(offset.height, -limit.height), limit.height))
+    }
+
+    func reset() {
+        level = 1
+        offset = .zero
+    }
+}
+
 struct ContentView: View {
     @Bindable var session: Session
     @Bindable var store: ModelStore
     @State private var isAdding = false
     @State private var isTargeted = false
+    @State private var showsSidebar = true
     @State private var showsInspector = true
+    @State private var zoom = ZoomState()
     @AppStorage("skipLongRestoreWarning") private var skipsWarning = false
 
+    private var inspectorVisible: Bool { showsInspector && session.selected != nil }
+
     var body: some View {
-        NavigationSplitView {
-            Sidebar(session: session, add: { isAdding = true })
-                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 300)
-        } detail: {
-            ZStack {
-                Canvas()
-                if let item = session.selected {
-                    Stage(session: session, store: store, item: item)
-                        .id(item.id)
-                        .transition(.opacity)
-                } else {
-                    Welcome(add: { isAdding = true })
-                }
-                if isTargeted {
-                    RoundedRectangle(cornerRadius: 12).stroke(Palette.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-                        .padding(14).allowsHitTesting(false)
+        HStack(spacing: 0) {
+            if showsSidebar {
+                Sidebar(session: session, add: { isAdding = true })
+                    .frame(width: 232)
+                    .transition(.move(edge: .leading))
+                Rectangle().fill(Palette.hairline).frame(width: 1)
+            }
+            VStack(spacing: 0) {
+                TopBar(session: session, store: store, zoom: zoom, showsSidebar: $showsSidebar, showsInspector: $showsInspector,
+                       restore: requestRestore, export: export)
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+                ZStack {
+                    Canvas()
+                    if let item = session.selected {
+                        Stage(session: session, store: store, item: item, zoom: zoom)
+                            .id(item.id)
+                            .transition(.opacity)
+                    } else {
+                        Welcome(add: { isAdding = true })
+                    }
+                    if isTargeted {
+                        RoundedRectangle(cornerRadius: Palette.radius)
+                            .stroke(Palette.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                            .padding(14).allowsHitTesting(false)
+                    }
                 }
             }
-            .inspector(isPresented: Binding(get: { showsInspector && session.selected != nil }, set: { showsInspector = $0 })) {
+            if inspectorVisible {
+                Rectangle().fill(Palette.hairline).frame(width: 1)
                 Inspector(session: session, store: store)
-                    .inspectorColumnWidth(min: 260, ideal: 290, max: 340)
+                    .frame(width: 292)
+                    .transition(.move(edge: .trailing))
             }
         }
-        .toolbar { toolbarContent }
+        .background(Palette.canvas)
+        .ignoresSafeArea()
+        .animation(.smooth(duration: 0.25), value: showsSidebar)
+        .animation(.smooth(duration: 0.25), value: inspectorVisible)
         .tint(Palette.accent)
         .dropDestination(for: URL.self, action: { urls, _ in
             session.add(urls)
@@ -52,59 +95,9 @@ struct ContentView: View {
             get: { session.message != nil }, set: { if !$0 { session.message = nil } })) {}
         .alert(store.message ?? "", isPresented: Binding(
             get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {}
-    }
-
-    private var installed: Bool { store.installed.contains(session.model.id) }
-
-    @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
-        // The buttons draw their own faces; macOS 26 would put a glass pill behind them.
-        if #available(macOS 26, *) {
-            ToolbarItemGroup(placement: .primaryAction) { actions }.sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItemGroup(placement: .primaryAction) { actions }
-        }
-        ToolbarItem(placement: .primaryAction) {
-            if session.selected != nil {
-                Button("Options", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("Show or hide the options")
-            }
-        }
-    }
-
-    @ViewBuilder private var actions: some View {
-        if let item = session.selected {
-            switch item.phase {
-            case .prepare:
-                Toggle(isOn: Binding(get: { item.isChoosingArea }, set: {
-                    item.isChoosingArea = $0
-                    item.selection = nil
-                    item.showsPreview = false
-                })) {
-                    Label("Try an Area", systemImage: "crop")
-                }
-                .toggleStyle(ToolToggle()).help("Restore just one area first, to judge the options")
-                .disabled(!installed)
-                restoreButton
-            case .working:
-                EmptyView()
-            case .review:
-                Button("Restore Again") { item.isAdjusting = true }
-                Button("Export") { export(item) }.buttonStyle(Primary())
-            }
-        }
-    }
-
-    @ViewBuilder private var restoreButton: some View {
-        if installed {
-            Button("Restore", action: requestRestore).buttonStyle(Primary()).keyboardShortcut(.defaultAction)
-        } else if let progress = store.progress[session.model.id] {
-            HStack(spacing: 8) {
-                ProgressView(value: progress).frame(width: 90)
-                Button("Cancel") { store.cancel(session.model) }
-            }
-        } else {
-            Button("Get Model") { store.install(session.model) }.buttonStyle(Primary())
-                .help("Download \(session.model.name), \(session.model.bytes.formatted(.byteCount(style: .file)))")
-        }
+        #if DEBUG
+        .task { await Debug.run(session: session, zoom: zoom) }
+        #endif
     }
 
     /// A long restore is worth a question first: an area takes about a minute and shows what the options will do.
@@ -131,7 +124,8 @@ struct ContentView: View {
         }
     }
 
-    private func export(_ item: Item) {
+    private func export() {
+        guard let item = session.selected else { return }
         let type = session.exportType ?? item.originalType
         let panel = NSSavePanel()
         panel.allowedContentTypes = [type]
@@ -141,6 +135,116 @@ struct ContentView: View {
     }
 }
 
+// MARK: - Top bar
+
+/// A small square button with just a symbol.
+struct IconButton: View {
+    let symbol: String
+    let help: String
+    var isOn = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .regular))
+                .frame(width: 32, height: 32)
+                .foregroundStyle(isOn ? Palette.accent : Color.primary.opacity(0.85))
+                .background(Color.primary.opacity(hovering ? 0.08 : (isOn ? 0.06 : 0)), in: .rect(cornerRadius: Palette.radius))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+private struct TopBar: View {
+    @Bindable var session: Session
+    let store: ModelStore
+    let zoom: ZoomState
+    @Binding var showsSidebar: Bool
+    @Binding var showsInspector: Bool
+    let restore: () -> Void
+    let export: () -> Void
+
+    private var installed: Bool { store.installed.contains(session.model.id) }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            // The window's own buttons float over the top left while the sidebar is hidden.
+            if !showsSidebar { Color.clear.frame(width: 70, height: 1) }
+            IconButton(symbol: "sidebar.left", help: "Show or hide the photos") { showsSidebar.toggle() }
+            if let item = session.selected { Steps(current: item.phase.rawValue) }
+            Spacer(minLength: 0)
+            if let item = session.selected {
+                actions(item)
+                IconButton(symbol: "sidebar.right", help: "Show or hide the options") { showsInspector.toggle() }
+            }
+        }
+        .padding(.horizontal, 12).frame(height: 48)
+        .background(Palette.panel)
+        .gesture(WindowDragGesture())
+    }
+
+    private var canZoom: Bool { session.selected.map { $0.phase == .review || ($0.showsPreview && $0.preview != nil) } ?? false }
+
+    @ViewBuilder private func actions(_ item: Item) -> some View {
+        HStack(spacing: 8) {
+            if canZoom {
+                HStack(spacing: 0) {
+                    IconButton(symbol: "minus", help: "Zoom out") { withAnimation(.snappy) { zoom.set(zoom.level / 1.5) } }
+                        .keyboardShortcut("-", modifiers: .command)
+                    Button { withAnimation(.snappy) { zoom.reset() } } label: {
+                        Text(zoom.level, format: .percent.precision(.fractionLength(0))).font(.mono(12)).frame(width: 48)
+                    }
+                    .buttonStyle(.plain).help("Fit the photo").keyboardShortcut("0", modifiers: .command)
+                    IconButton(symbol: "plus", help: "Zoom in") { withAnimation(.snappy) { zoom.set(zoom.level * 1.5) } }
+                        .keyboardShortcut("=", modifiers: .command)
+                }
+                .padding(.trailing, 6)
+            }
+            switch item.phase {
+            case .prepare:
+                if !item.showsPreview {
+                    Toggle(isOn: Binding(get: { item.isChoosingArea }, set: {
+                        item.isChoosingArea = $0
+                        item.selection = nil
+                    })) {
+                        HStack(spacing: 6) { Image(systemName: "crop"); Text("Area") }
+                    }
+                    .toggleStyle(ToolToggle()).disabled(!installed)
+                    .help("Restore just one area first, to judge the options")
+                }
+                restoreButton
+            case .working:
+                EmptyView()
+            case .review:
+                Button("Restore Again") { item.isAdjusting = true }.buttonStyle(Secondary())
+                Button("Export", action: export).buttonStyle(Primary())
+            }
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder private var restoreButton: some View {
+        if installed {
+            Button("Restore", action: restore).buttonStyle(Primary()).keyboardShortcut(.defaultAction)
+        } else if let progress = store.progress[session.model.id] {
+            HStack(spacing: 8) {
+                ProgressView(value: progress).frame(width: 90)
+                Button("Cancel") { store.cancel(session.model) }.buttonStyle(Secondary())
+            }
+        } else {
+            Button("Get Model") { store.install(session.model) }.buttonStyle(Primary())
+                .help("Download \(session.model.name), \(session.model.bytes.formatted(.byteCount(style: .file)))")
+        }
+    }
+}
+
+// MARK: - Welcome
+
 private struct Welcome: View {
     let add: () -> Void
 
@@ -148,10 +252,10 @@ private struct Welcome: View {
         VStack(spacing: 18) {
             ZStack {
                 ForEach(0..<3) { index in
-                    RoundedRectangle(cornerRadius: 6)
+                    RoundedRectangle(cornerRadius: 5)
                         .fill(LinearGradient(colors: [Color.primary.opacity(0.16 + 0.06 * Double(index)),
                                                       Color.primary.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.hairline))
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Palette.hairline))
                         .frame(width: 96, height: 120)
                         .rotationEffect(.degrees(Double(index - 1) * 9))
                         .offset(x: Double(index - 1) * 16, y: Double(abs(index - 1)) * 3)
@@ -170,62 +274,94 @@ private struct Welcome: View {
     }
 }
 
+// MARK: - Sidebar
+
 private struct Sidebar: View {
     @Bindable var session: Session
     let add: () -> Void
 
     var body: some View {
-        List(session.items, selection: $session.selection) { item in
-            Row(item: item)
-                .contextMenu {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-                    Divider()
-                    Button("Remove from List") { session.remove(item) }
+        VStack(spacing: 0) {
+            // Room for the window's own buttons.
+            Color.clear.frame(height: 48).gesture(WindowDragGesture())
+            HStack {
+                Text("PHOTOS").font(.mono(10.5, .medium)).tracking(0.9).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(session.items.count)").font(.mono(10.5)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16).padding(.bottom, 8)
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(session.items) { item in
+                        Row(item: item, selected: session.selection == item.id)
+                            .onTapGesture { session.selection = item.id }
+                            .contextMenu {
+                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                                Divider()
+                                Button("Remove from List") { session.remove(item) }
+                            }
+                    }
                 }
-        }
-        .onDeleteCommand { if let item = session.selected { session.remove(item) } }
-        .scrollContentBackground(.hidden)
-        .safeAreaInset(edge: .bottom) {
+                .padding(.horizontal, 8)
+            }
+            .overlay {
+                if session.items.isEmpty { Text("No photos yet").font(.caption).foregroundStyle(.tertiary) }
+            }
             Button(action: add) {
                 Label("Add Photos", systemImage: "plus").frame(maxWidth: .infinity)
             }
             .buttonStyle(Secondary()).padding(12)
         }
-        .overlay {
-            if session.items.isEmpty {
-                Text("No photos yet").font(.caption).foregroundStyle(.tertiary)
-            }
-        }
+        .background(Palette.panel)
+        .focusable()
+        .focusEffectDisabled()
+        .onDeleteCommand { if let item = session.selected { session.remove(item) } }
+        .onKeyPress(.upArrow) { move(-1) }
+        .onKeyPress(.downArrow) { move(1) }
+    }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        guard let index = session.items.firstIndex(where: { $0.id == session.selection }) else { return .ignored }
+        let next = min(max(index + step, 0), session.items.count - 1)
+        session.selection = session.items[next].id
+        return .handled
     }
 }
 
 private struct Row: View {
     let item: Item
+    let selected: Bool
 
     var body: some View {
         HStack(spacing: 10) {
             Image(decorative: item.before, scale: 1).resizable().scaledToFill()
-                .frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 3))
+                .frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 3))
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(Palette.hairline))
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.name).lineLimit(1).truncationMode(.middle)
+                Text(item.name).font(.system(size: 13, weight: selected ? .medium : .regular)).lineLimit(1).truncationMode(.middle)
                 status
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
+        .padding(6)
+        .background(selected ? Color.primary.opacity(0.09) : .clear, in: .rect(cornerRadius: Palette.radius))
+        .overlay(alignment: .leading) {
+            if selected { Capsule().fill(Palette.accent).frame(width: 2, height: 22).offset(x: -3) }
+        }
+        .contentShape(.rect)
     }
 
     @ViewBuilder private var status: some View {
         if let progress = item.progress, item.activity == .restoring {
             HStack(spacing: 6) {
-                ProgressView(value: progress).progressViewStyle(.linear).frame(width: 70)
-                Text(progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                ProgressView(value: progress).progressViewStyle(.linear).frame(width: 64)
+                Text(progress, format: .percent.precision(.fractionLength(0)))
             }
-            .font(.mono(11)).foregroundStyle(Palette.accent)
+            .font(.mono(11)).foregroundStyle(.secondary)
         } else if item.activity == .previewing {
-            Text("Trying an area…").font(.mono(11)).foregroundStyle(Palette.accent)
+            Text("Trying an area").font(.mono(11)).foregroundStyle(.secondary)
         } else if item.after != nil {
-            Label("Restored", systemImage: "checkmark.circle.fill").font(.mono(11)).foregroundStyle(Palette.accent)
+            Label("Restored", systemImage: "checkmark").font(.mono(11)).foregroundStyle(.secondary)
         } else {
             Text(item.size).font(.mono(11)).foregroundStyle(.secondary)
         }
