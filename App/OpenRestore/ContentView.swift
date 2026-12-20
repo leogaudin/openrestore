@@ -7,7 +7,7 @@ struct ContentView: View {
     @Bindable var store: ModelStore
     @State private var isAdding = false
     @State private var showsPanel = true
-    @State private var showsFace = true
+    @State private var showsFace = false
 
     var body: some View {
         NavigationSplitView {
