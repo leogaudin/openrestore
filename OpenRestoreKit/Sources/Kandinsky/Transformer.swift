@@ -120,7 +120,7 @@ struct Transformer {
     ///   - latent: (batch, height, width, channels).
     ///   - step: index into `bakedTimesteps`.
     /// - Returns: the predicted correction, shaped like `latent`.
-    func callAsFunction(_ latent: MLXArray, step: Int, dtype: DType = .bfloat16) -> MLXArray {
+    func callAsFunction(_ latent: MLXArray, step: Int, dtype: DType = .bfloat16) throws -> MLXArray {
         let (batch, height, width, channels) = (latent.dim(0), latent.dim(1), latent.dim(2), latent.dim(3))
         let (h, w) = (height / 2, width / 2)
         var x = latent.reshaped([batch, h, 2, w, 2, channels])
@@ -139,6 +139,7 @@ struct Transformer {
             y = linear(gelu(y), "\(p).feed_forward.out_layer")
             x = gated(x, table[5], y)
             eval(x)
+            try Task.checkCancellation()
         }
         let time = weight("time_embed_table")[step].reshaped([1, -1])
         let modulation = (matmul(silu(time), weight("out_layer.modulation.out_layer.weight").transposed())

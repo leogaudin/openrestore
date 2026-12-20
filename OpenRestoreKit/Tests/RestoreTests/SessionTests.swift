@@ -65,6 +65,23 @@ private func picture(in folder: URL) throws -> URL {
         #expect(item.preview?.width == Int(face.width) * 2 && item.after == nil)
     }
 
+    @Test func previewsTheAreaDragged() async throws {
+        let session = Session(engine: Doubler())
+        let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")
+        session.add([portrait])
+        let item = try #require(session.selected)
+        let (w, h) = (Double(item.before.width), Double(item.before.height))
+        // Dragged from outside the photo and too small: kept inside, and at least 48 pixels each way.
+        let area = item.area(from: CGPoint(x: -20, y: -20), to: CGPoint(x: 10, y: 10))
+        #expect(area.minX == 0 && area.minY == 0 && area.width == 48 && area.height == 48)
+        let corner = item.area(from: CGPoint(x: w + 50, y: h + 50), to: CGPoint(x: w + 80, y: h + 80))
+        #expect(Int(corner.maxX) == Int(w) && Int(corner.maxY) == Int(h))
+        session.preview(area: area)
+        await session.finish()
+        #expect(item.previewArea == area && item.showsPreview && item.preview?.width == 96 && !item.isStopping)
+    }
+
     @Test func neverExportsOverTheOriginal() async throws {
         let session = Session(engine: Doubler())
         let original = try picture(in: folder)
@@ -81,6 +98,6 @@ private func picture(in folder: URL) throws -> URL {
         session.add([try picture(in: folder)])
         session.restoreSelected()
         await session.finish()
-        #expect(session.message == "Download Kandinsky, 4-bit first, in the side panel.")
+        #expect(session.message == "Download Kandinsky first.")
     }
 }

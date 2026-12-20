@@ -23,6 +23,8 @@ public final class Item: Identifiable {
     /// One area restored on its own, to judge the settings by before restoring the whole photo.
     public fileprivate(set) var preview: CGImage?
     public fileprivate(set) var previewArea: CGRect?
+    /// True from the moment an area is done until the person leaves the comparison.
+    public var showsPreview = false
     /// The name of the model that made `after`, and the pixels it has.
     public fileprivate(set) var restoredWith: String?
     /// True while the person is changing settings to restore again; `after` stays until the new result replaces it.
@@ -30,15 +32,21 @@ public final class Item: Identifiable {
 
     public var name: String { url.lastPathComponent }
     public var size: String { "\(photo.image.width)×\(photo.image.height)" }
-    /// The side of the square an area preview covers: one tile.
-    public var areaSide: Int { min(256, photo.image.width, photo.image.height) }
+    /// True between asking to stop and the work coming to a halt.
+    public fileprivate(set) var isStopping = false
 
-    /// The area preview square centred on `point` (pixels of the original), kept inside the photo.
-    public func area(centeredAt point: CGPoint) -> CGRect {
-        let side = areaSide
-        let left = min(max(Int(point.x) - side / 2, 0), photo.image.width - side)
-        let top = min(max(Int(point.y) - side / 2, 0), photo.image.height - side)
-        return CGRect(x: left, y: top, width: side, height: side)
+    /// The rectangle between two points (pixels of the original), kept inside the photo and at least 48 pixels
+    /// each way: the smallest area a model can make something of.
+    public func area(from a: CGPoint, to b: CGPoint) -> CGRect {
+        let (w, h) = (photo.image.width, photo.image.height)
+        let minimum = min(48, w, h)
+        var left = Int(min(a.x, b.x)), right = Int(max(a.x, b.x))
+        var top = Int(min(a.y, b.y)), bottom = Int(max(a.y, b.y))
+        (left, right) = (max(left, 0), min(right, w))
+        (top, bottom) = (max(top, 0), min(bottom, h))
+        if right - left < minimum { right = min(left + minimum, w); left = right - minimum }
+        if bottom - top < minimum { bottom = min(top + minimum, h); top = bottom - minimum }
+        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
     }
 
     fileprivate init(url: URL) throws {
@@ -142,6 +150,7 @@ public final class Session {
         let (model, creativity) = (model, creativity)
         let crop = item.photo.image.cropped(to: area)
         begin(item, .previewing)
+        item.previewArea = area
         task = Task {
             defer { end(item) }
             do {
@@ -151,7 +160,7 @@ public final class Session {
                     }
                 }
                 item.preview = try item.photo.makeCGImage(result)
-                item.previewArea = area
+                item.showsPreview = true
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription
@@ -160,6 +169,7 @@ public final class Session {
     }
 
     public func cancel() {
+        working?.isStopping = true
         task?.cancel()
     }
 
@@ -176,6 +186,8 @@ public final class Session {
         item.activity = activity
         item.startedAt = .now
         item.progress = 0
+        item.isStopping = false
+        item.showsPreview = false
         if activity == .previewing { item.preview = nil }
     }
 
@@ -183,6 +195,7 @@ public final class Session {
         item.progress = nil
         item.activity = nil
         item.startedAt = nil
+        item.isStopping = false
         working = nil
         task = nil
     }

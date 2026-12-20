@@ -24,7 +24,7 @@ struct ContentView: View {
                     Welcome(add: { isAdding = true })
                 }
                 if isTargeted {
-                    RoundedRectangle(cornerRadius: 12).stroke(Palette.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                    RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                         .padding(14).allowsHitTesting(false)
                 }
             }
@@ -34,8 +34,6 @@ struct ContentView: View {
             session.add(urls)
             return true
         }, isTargeted: { isTargeted = $0 })
-        .tint(Palette.accent)
-        .preferredColorScheme(.dark)
         .fileImporter(isPresented: $isAdding, allowedContentTypes: [.image], allowsMultipleSelection: true) {
             guard case .success(let urls) = $0 else { return }
             // Access lasts as long as the app runs: the photo is written from its metadata later.
@@ -54,10 +52,10 @@ private struct Welcome: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Text("OpenRestore").font(.display(40))
+            Text("OpenRestore").font(.system(size: 30, weight: .semibold))
             Text("Bring old photos back. Everything stays on this Mac.")
                 .font(.system(size: 14)).foregroundStyle(.secondary)
-            Button("Choose Photos…", action: add).buttonStyle(Primary()).padding(.top, 10)
+            Button("Choose Photos…", action: add).buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 10)
             Text("or drop them anywhere in this window").font(.caption).foregroundStyle(.tertiary)
         }
     }
@@ -78,12 +76,11 @@ private struct Sidebar: View {
         }
         .onDeleteCommand { if let item = session.selected { session.remove(item) } }
         .scrollContentBackground(.hidden)
-        .background(Palette.panel)
         .safeAreaInset(edge: .bottom) {
             Button(action: add) {
                 Label("Add Photos", systemImage: "plus").frame(maxWidth: .infinity)
             }
-            .buttonStyle(Quiet()).padding(12)
+            .buttonStyle(.bordered).controlSize(.large).padding(12)
         }
         .overlay {
             if session.items.isEmpty {
@@ -115,11 +112,11 @@ private struct Row: View {
                 ProgressView(value: progress).progressViewStyle(.linear).frame(width: 70)
                 Text(progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
             }
-            .font(.caption).foregroundStyle(Palette.accent)
+            .font(.caption).foregroundStyle(Color.accentColor)
         } else if item.activity == .previewing {
-            Text("Trying an area…").font(.caption).foregroundStyle(Palette.accent)
+            Text("Trying an area…").font(.caption).foregroundStyle(Color.accentColor)
         } else if item.after != nil {
-            Label("Restored", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(Palette.accent)
+            Label("Restored", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(Color.accentColor)
         } else {
             Text(item.size).font(.caption).foregroundStyle(.secondary)
         }

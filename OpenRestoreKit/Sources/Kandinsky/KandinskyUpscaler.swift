@@ -27,16 +27,16 @@ public final class KandinskyUpscaler {
     public func upscale(_ image: RGBImage, creativity: Int = 0,
                         progress: ((Int, Int) -> Void)? = nil) throws -> RGBImage {
         precondition(Self.timesteps.indices.contains(creativity), "Creativity goes from 0 to 8")
-        return try Self.tiler.upscale(image, progress: progress) { run($0, timestep: Self.timesteps[creativity]) }
+        return try Self.tiler.upscale(image, progress: progress) { try run($0, timestep: Self.timesteps[creativity]) }
     }
 
-    private func run(_ tile: RGBImage, timestep: Float) -> RGBImage {
+    private func run(_ tile: RGBImage, timestep: Float) throws -> RGBImage {
         let big = Self.bicubic4x(tile)
         let pixels = MLXArray(big.pixels, [1, big.height, big.width, 3]) * 2 - 1
         let latent = vae.encode(pixels.asType(.bfloat16)).asType(.float32) * Self.latentScale
         eval(latent)
         let step = Transformer.bakedTimesteps.firstIndex(of: timestep)!
-        let prediction = transformer(latent, step: step).asType(.float32)
+        let prediction = try transformer(latent, step: step).asType(.float32)
         let decoded = vae.decode(((latent - timestep * prediction) / Self.latentScale).asType(.bfloat16))
         let result = (clip(decoded.asType(.float32), min: -1, max: 1) + 1) * 0.5
         return RGBImage(width: big.width, height: big.height, pixels: result.asArray(Float.self))

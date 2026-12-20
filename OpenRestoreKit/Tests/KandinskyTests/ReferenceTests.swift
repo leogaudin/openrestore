@@ -43,7 +43,7 @@ func matchesThePythonRunner() throws {
     let input = MLXArray(try load("latent"), [1, 32, 32, 16])
     let t = KandinskyUpscaler.timesteps[0]
     let step = Transformer.bakedTimesteps.firstIndex(of: t)!
-    let prediction = transformer(input, step: step, dtype: .float32)
+    let prediction = try transformer(input, step: step, dtype: .float32)
     try check("prediction", prediction.asArray(Float.self), limit: 1e-2)
 
     let corrected = (input - t * MLXArray(try load("prediction"), [1, 32, 32, 16])) / Float(0.3611)

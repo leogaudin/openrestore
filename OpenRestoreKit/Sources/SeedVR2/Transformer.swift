@@ -178,7 +178,7 @@ struct Transformer {
     ///   - text: (1, 58, 5120), the fixed positive prompt's embedding.
     ///   - timestep: 0...1000.
     /// - Returns: (1, height, width, 16).
-    func callAsFunction(_ latent: MLXArray, text: MLXArray, timestep: Float, dtype: DType = .bfloat16) -> MLXArray {
+    func callAsFunction(_ latent: MLXArray, text: MLXArray, timestep: Float, dtype: DType = .bfloat16) throws -> MLXArray {
         let (height, width) = (latent.dim(1), latent.dim(2))
         let (h, w) = (height / 2, width / 2)
         var txt = linear(text.asType(dtype), "txt_in")
@@ -230,6 +230,7 @@ struct Transformer {
             vid = vid + feed(rmsNormalized(vid) * vidMLP.1 + vidMLP.0, "vid") * vidMLP.2
             if !last { txt = txt + feed(rmsNormalized(txt) * txtMLP.1 + txtMLP.0, "txt") * txtMLP.2 }
             eval(vid, txt)
+            try Task.checkCancellation()
         }
 
         // Each token holds a 2 × 2 patch of 16 channels.

@@ -13,14 +13,13 @@ struct CompareView: View {
                 pictureView(before, size)
                 pictureView(after, size)
                     .mask(alignment: .trailing) { Rectangle().frame(width: size.width * (1 - divider)) }
-                Rectangle().fill(.white.opacity(0.9)).frame(width: 1.5).shadow(radius: 3)
+                Rectangle().fill(.white).frame(width: 1.5).shadow(color: .black.opacity(0.4), radius: 2)
                     .offset(x: size.width * divider - 0.75)
                 Handle().offset(x: size.width * divider - 15, y: 0)
                 label("Original").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 label("Restored").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
-            .clipShape(.rect(cornerRadius: 2))
-            .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
+            .photoFrame()
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged {
                 revealed = true
@@ -41,9 +40,9 @@ struct CompareView: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.2)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.black.opacity(0.55), in: .capsule).padding(12)
+        Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(.black.opacity(0.45), in: .capsule).padding(10)
     }
 
     private struct Handle: View {

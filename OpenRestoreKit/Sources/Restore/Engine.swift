@@ -12,7 +12,7 @@ public protocol Upscaling: Sendable {
 
 public struct MissingModel: Error, LocalizedError {
     public let name: String
-    public var errorDescription: String? { "Download \(name) first, in the side panel." }
+    public var errorDescription: String? { "Download \(name) first." }
 }
 
 /// Loads each model once and runs one photo at a time, off the main thread.

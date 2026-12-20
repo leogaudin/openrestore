@@ -1,42 +1,10 @@
 import SwiftUI
 
-/// One quiet palette: a dark lightbox for the photo, a single warm accent.
+/// System colours, so light and dark both follow the Mac: the photo sits on a neutral ground, controls on the window.
 enum Palette {
-    static let canvas = Color(red: 0.07, green: 0.07, blue: 0.075)
-    static let panel = Color(red: 0.115, green: 0.115, blue: 0.12)
-    static let hairline = Color.white.opacity(0.09)
-    static let accent = Color(red: 0.87, green: 0.70, blue: 0.46)
-}
-
-extension Font {
-    /// Serif, for the few words that carry a stage.
-    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .regular, design: .serif) }
-}
-
-struct Primary: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Color.black.opacity(0.85))
-            .padding(.horizontal, 22).padding(.vertical, 10)
-            .background(Palette.accent.opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.3),
-                        in: .rect(cornerRadius: 8))
-    }
-}
-
-struct Quiet: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Color.white.opacity(configuration.isPressed ? 0.10 : 0.05), in: .rect(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.hairline))
-            .opacity(isEnabled ? 1 : 0.4)
-    }
+    static let canvas = Color(nsColor: .underPageBackgroundColor)
+    static let panel = Color(nsColor: .windowBackgroundColor)
+    static let hairline = Color.primary.opacity(0.1)
 }
 
 /// Lays a photo out as large as it fits, centred, and tells the content how big that is.
@@ -60,21 +28,31 @@ func pictureView(_ image: CGImage, _ size: CGSize) -> some View {
     Image(decorative: image, scale: 1).resizable().interpolation(.high).frame(width: size.width, height: size.height)
 }
 
+extension View {
+    /// The look of a photo on the canvas: rounded, lifted a little.
+    func photoFrame() -> some View {
+        clipShape(.rect(cornerRadius: 8)).shadow(color: .black.opacity(0.22), radius: 12, y: 4)
+    }
+
+    /// A strip along the bottom of a stage.
+    func bottomBar() -> some View {
+        padding(16).background(Palette.panel).overlay(alignment: .top) { Divider() }
+    }
+}
+
 /// Where the person is in the work: prepare, restore, review.
 struct Steps: View {
     let current: Int
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             ForEach(Array(["Prepare", "Restore", "Review"].enumerated()), id: \.offset) { index, name in
-                HStack(spacing: 6) {
-                    Circle().fill(index <= current ? Palette.accent : Color.white.opacity(0.18)).frame(width: 6, height: 6)
-                    Text(name.uppercased()).font(.system(size: 10.5, weight: .medium)).tracking(1.4)
-                        .foregroundStyle(index == current ? Color.primary : Color.secondary)
-                }
-                if index < 2 { Rectangle().fill(Palette.hairline).frame(width: 28, height: 1) }
+                Text(name).foregroundStyle(index == current ? Color.primary : Color.secondary.opacity(0.7))
+                    .fontWeight(index == current ? .semibold : .regular)
+                if index < 2 { Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.quaternary) }
             }
         }
+        .font(.system(size: 12))
         .animation(.smooth, value: current)
     }
 }

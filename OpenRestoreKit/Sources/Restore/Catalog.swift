@@ -61,13 +61,13 @@ extension Model {
     }
 
     public static let recommended = kandinsky(
-        "kandinsky-q4", "Kandinsky, 4-bit", "Recommended. Restores faces.", 2_277_531_192,
+        "kandinsky-q4", "Kandinsky", "Recommended. Restores faces and fine detail.", 2_277_531_192,
         "c969cd834be03ad71216d114c611f2c344c65c65bba2fd0169ca48d6e2bfb4ce",
         file: "transformer-mlx-q4-convrot.safetensors")
 
     public static let seedvr2 = Model(
-        id: "seedvr2-q4", name: "SeedVR2 7B, 4-bit",
-        detail: "Sharp, natural faces; slower and bigger than Kandinsky.",
+        id: "seedvr2-q4", name: "SeedVR2 7B",
+        detail: "Sharp, natural faces. Slower and bigger than Kandinsky, and weaker on low-quality photos.",
         engine: .seedvr2(bits: 4),
         files: [
             seedvr2File("transformer/0.safetensors", 2_130_692_977,
@@ -85,10 +85,10 @@ extension Model {
     public static let all: [Model] = [
         recommended,
         seedvr2,
-        kandinsky("kandinsky-q3q4", "Kandinsky, 3 and 4-bit", "A smaller download. Experimental.", 1_949_850_960,
+        kandinsky("kandinsky-q3q4", "Kandinsky, compact", "A third of a gigabyte smaller, and very close to the standard one. Experimental.", 1_949_850_960,
                   "0803a050f71f5aec79e612b2805ecb61248e5ad4a33ed3b931be013215dba046",
                   file: "transformer-mlx-q3q4-mixed-convrot.safetensors"),
-        kandinsky("kandinsky-q3", "Kandinsky, 3-bit", "The smallest Kandinsky. Experimental.", 1_786_010_806,
+        kandinsky("kandinsky-q3", "Kandinsky, smallest", "Half a gigabyte smaller. Can lose a little likeness on low-quality photos. Experimental.", 1_786_010_806,
                   "f43acaf106284cf05952f1e9d1b4916e013081bc8d519d84db205eb43acefe5c",
                   file: "transformer-mlx-q3-convrot.safetensors"),
         Model(id: "real-esrgan", name: "Real-ESRGAN",

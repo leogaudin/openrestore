@@ -60,7 +60,7 @@ public final class SeedVR2Upscaler {
         }, process: { tile in
             if transformer == nil { transformer = Transformer(weights: try Self.load(folder, "transformer"), bits: bits) }
             var tile = tile
-            tile.latent = denoise(tile.condition, transformer!, steps: steps, seed: seed)
+            tile.latent = try denoise(tile.condition, transformer!, steps: steps, seed: seed)
             processed += 1
             if processed == tiles {
                 transformer = nil
@@ -79,13 +79,13 @@ public final class SeedVR2Upscaler {
         return Tile(source: tile, condition: condition, latent: nil)
     }
 
-    private func denoise(_ condition: MLXArray, _ transformer: Transformer, steps: Int, seed: UInt64) -> MLXArray {
+    private func denoise(_ condition: MLXArray, _ transformer: Transformer, steps: Int, seed: UInt64) throws -> MLXArray {
         let (h, w) = (condition.dim(1), condition.dim(2))
         var sample = MLXRandom.normal([1, 16, h, w], key: MLXRandom.key(seed)).transposed(0, 2, 3, 1)
         for i in 0..<steps {
             let t = 1000 - Float(i) * 1000 / Float(steps)
             let s = 1000 - Float(i + 1) * 1000 / Float(steps)
-            let out = transformer(concatenated([sample, condition], axis: -1), text: text, timestep: t)
+            let out = try transformer(concatenated([sample, condition], axis: -1), text: text, timestep: t)
                 .asType(.float32)
             let (tn, sn) = (t / 1000, s / 1000)
             let x0 = sample - tn * out
