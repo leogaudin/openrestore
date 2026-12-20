@@ -56,3 +56,15 @@ public actor Engine: Upscaling {
         }
     }
 }
+
+extension Model {
+    /// How many tiles a photo of this size is cut into.
+    func tileCount(width: Int, height: Int) -> Int {
+        let tiler = switch engine {
+        case .kandinsky: KandinskyUpscaler.tiler
+        case .seedvr2: SeedVR2Upscaler.tiler
+        case .realESRGAN: FastUpscaler.tiler
+        }
+        return tiler.tileCount(width: width, height: height)
+    }
+}

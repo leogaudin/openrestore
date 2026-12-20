@@ -66,9 +66,10 @@ public struct Photo: @unchecked Sendable {
         return writable.contains(type.identifier) ? type : .tiff
     }
 
-    /// Writes `result` with this photo's colour profile and metadata. Never replaces a file, and the
-    /// destination only appears once it is complete.
-    public func write(_ result: RGBImage, to url: URL) throws {
+    /// Writes `result` with this photo's colour profile and, unless asked not to, its metadata. Never replaces a
+    /// file, and the destination only appears once it is complete.
+    public func write(_ result: RGBImage, to url: URL, options: ExportOptions? = nil) throws {
+        let options = options ?? ExportOptions(type: outputType)
         let manager = FileManager.default
         guard !manager.fileExists(atPath: url.path) else { throw PhotoError.alreadyExists }
         let folder = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask,
@@ -76,18 +77,18 @@ public struct Photo: @unchecked Sendable {
         defer { try? manager.removeItem(at: folder) }
         let partial = folder.appendingPathComponent(url.lastPathComponent)
 
-        guard let destination = CGImageDestinationCreateWithURL(partial as CFURL, outputType.identifier as CFString, 1, nil)
+        guard let destination = CGImageDestinationCreateWithURL(partial as CFURL, options.type.identifier as CFString, 1, nil)
         else { throw PhotoError.unwritable }
         let cgImage = try makeCGImage(result)
-        let options = [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary
-        if let metadata, let copy = CGImageMetadataCreateMutableCopy(metadata) {
+        let properties = [kCGImageDestinationLossyCompressionQuality: options.quality] as CFDictionary
+        if options.keepsMetadata, let metadata, let copy = CGImageMetadataCreateMutableCopy(metadata) {
             // The pixels are already upright, and their size has changed.
             set(copy, kCGImagePropertyTIFFDictionary, kCGImagePropertyTIFFOrientation, 1)
             set(copy, kCGImagePropertyExifDictionary, kCGImagePropertyExifPixelXDimension, result.width)
             set(copy, kCGImagePropertyExifDictionary, kCGImagePropertyExifPixelYDimension, result.height)
-            CGImageDestinationAddImageAndMetadata(destination, cgImage, copy, options)
+            CGImageDestinationAddImageAndMetadata(destination, cgImage, copy, properties)
         } else {
-            CGImageDestinationAddImage(destination, cgImage, options)
+            CGImageDestinationAddImage(destination, cgImage, properties)
         }
         guard CGImageDestinationFinalize(destination) else { throw PhotoError.unwritable }
         try manager.moveItem(at: partial, to: url)

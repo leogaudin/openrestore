@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Observation
 import Pipeline
+import UniformTypeIdentifiers
 
 /// One photo in the window.
 @MainActor @Observable
@@ -25,6 +26,9 @@ public final class Item: Identifiable {
     public fileprivate(set) var previewArea: CGRect?
     /// True from the moment an area is done until the person leaves the comparison.
     public var showsPreview = false
+    /// True while the person is drawing an area on the photo, and the area drawn so far.
+    public var isChoosingArea = false
+    public var selection: CGRect?
     /// The name of the model that made `after`, and the pixels it has.
     public fileprivate(set) var restoredWith: String?
     /// True while the person is changing settings to restore again; `after` stays until the new result replaces it.
@@ -65,11 +69,16 @@ public final class Item: Identifiable {
         return CGRect(x: left, y: top, width: side, height: side)
     }
 
-    /// The name offered when exporting: the original's, marked as restored, in a format that can be written.
-    public var exportName: String {
-        let ext = photo.outputType.preferredFilenameExtension ?? url.pathExtension
+    /// The format the original is written back as.
+    public var originalType: UTType { photo.outputType }
+
+    /// The name offered when exporting: the original's, marked as restored, in the format chosen.
+    public func exportName(as type: UTType? = nil) -> String {
+        let ext = (type ?? photo.outputType).preferredFilenameExtension ?? url.pathExtension
         return url.deletingPathExtension().lastPathComponent + " restored." + ext
     }
+
+    public var exportName: String { exportName() }
 }
 
 /// What the window shows and does.
@@ -81,6 +90,10 @@ public final class Session {
     public var size = OutputSize.times(4)
     /// 0 stays closest to the original; 8 adds the most.
     public var creativity = 0
+    /// How restored photos are written. The format follows each original until one is chosen.
+    public var exportType: UTType?
+    public var exportQuality = 0.95
+    public var keepsMetadata = true
     public var message: String?
     public var isWorking: Bool { task != nil }
     public var selected: Item? { items.first { $0.id == selection } }
@@ -88,6 +101,15 @@ public final class Session {
     /// The size the selected photo would come out at.
     public var resultSize: (width: Int, height: Int)? {
         selected.map { size.pixels(width: $0.photo.image.width, height: $0.photo.image.height, isPro: true) }
+    }
+
+    /// About how many seconds restoring the selected photo with the chosen model will take.
+    public var estimatedSeconds: Double? {
+        guard let item = selected else { return nil }
+        let image = item.photo.image
+        let tiles = model.tileCount(width: image.width, height: image.height)
+        let learned = UserDefaults.standard.double(forKey: "secondsPerTile." + model.id)
+        return Double(tiles) * (learned > 0 ? learned : model.secondsPerTile)
     }
 
     private let engine: any Upscaling
@@ -130,6 +152,13 @@ public final class Session {
                 item.result = sized
                 item.after = try item.photo.makeCGImage(sized)
                 item.restoredWith = model.name
+                // What this Mac really takes, for the next estimate.
+                if let started = item.startedAt {
+                    let key = "secondsPerTile." + model.id
+                    let tiles = Double(model.tileCount(width: image.width, height: image.height))
+                    let seen = Date.now.timeIntervalSince(started) / tiles, before = UserDefaults.standard.double(forKey: key)
+                    UserDefaults.standard.set(before > 0 ? (before + seen) / 2 : seen, forKey: key)
+                }
                 item.isAdjusting = false
             } catch is CancellationError {
             } catch {
@@ -188,6 +217,7 @@ public final class Session {
         item.progress = 0
         item.isStopping = false
         item.showsPreview = false
+        item.isChoosingArea = false
         if activity == .previewing { item.preview = nil }
     }
 
@@ -214,7 +244,9 @@ public final class Session {
                 return
             }
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-            try item.photo.write(result, to: url)
+            let type = exportType ?? item.originalType
+            try item.photo.write(result, to: url, options: ExportOptions(type: type, quality: exportQuality,
+                                                                         keepsMetadata: keepsMetadata))
         } catch {
             message = "Couldn't export \(item.name)."
         }

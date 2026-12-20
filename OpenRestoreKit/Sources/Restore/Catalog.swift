@@ -31,6 +31,15 @@ public struct Model: Sendable, Identifiable, Equatable {
     public let files: [ModelFile]
 
     public var bytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
+    /// Roughly how long one 256-pixel tile takes on an 8 GB Apple silicon Mac, the slowest the app supports.
+    public var secondsPerTile: Double {
+        switch engine {
+        case .kandinsky: 45
+        case .seedvr2: 70
+        case .realESRGAN: 2
+        }
+    }
+
     /// Whether the Creativity setting applies.
     public var hasCreativity: Bool { if case .kandinsky = engine { true } else { false } }
 }

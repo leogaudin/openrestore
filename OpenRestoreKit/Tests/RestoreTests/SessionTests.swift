@@ -82,6 +82,23 @@ private func picture(in folder: URL) throws -> URL {
         #expect(item.previewArea == area && item.showsPreview && item.preview?.width == 96 && !item.isStopping)
     }
 
+    @Test func exportsInTheFormatChosen() async throws {
+        let session = Session(engine: Doubler())
+        session.add([try picture(in: folder)])
+        session.size = .times(2)
+        session.restoreSelected()
+        await session.finish()
+        let item = try #require(session.selected)
+        session.exportType = .tiff
+        session.keepsMetadata = false
+        #expect(item.exportName(as: .tiff) == "old restored.tiff")
+        let output = folder.appendingPathComponent("chosen.tiff")
+        session.export(item, to: output)
+        let source = try #require(CGImageSourceCreateWithURL(output as CFURL, nil))
+        #expect(CGImageSourceGetType(source) as String? == UTType.tiff.identifier)
+        #expect(!ExportOptions.formats.isEmpty && ExportOptions(type: .jpeg).isLossy && !ExportOptions(type: .png).isLossy)
+    }
+
     @Test func neverExportsOverTheOriginal() async throws {
         let session = Session(engine: Doubler())
         let original = try picture(in: folder)
