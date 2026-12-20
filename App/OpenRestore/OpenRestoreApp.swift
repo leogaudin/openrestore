@@ -14,5 +14,6 @@ struct OpenRestoreApp: App {
                 .frame(minWidth: 960, minHeight: 500)
                 .onOpenURL { session.add([$0]) }
         }
+        .windowToolbarStyle(.unified(showsTitle: false))
     }
 }

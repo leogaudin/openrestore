@@ -14,13 +14,32 @@ public final class Item: Identifiable {
     fileprivate var result: RGBImage?
     /// Between 0 and 1 while this photo is being worked on.
     public fileprivate(set) var progress: Double?
-    /// The largest face's surroundings, in pixels of the original: what a preview restores and the zoom shows.
+    public enum Activity: Sendable { case restoring, previewing }
+    /// What the photo is being used for right now, if anything.
+    public fileprivate(set) var activity: Activity?
+    public fileprivate(set) var startedAt: Date?
+    /// The largest face's surroundings, in pixels of the original: where the area to try starts.
     public let face: CGRect?
-    /// The face area restored on its own, while the whole photo hasn't been.
+    /// One area restored on its own, to judge the settings by before restoring the whole photo.
     public fileprivate(set) var preview: CGImage?
+    public fileprivate(set) var previewArea: CGRect?
+    /// The name of the model that made `after`, and the pixels it has.
+    public fileprivate(set) var restoredWith: String?
+    /// True while the person is changing settings to restore again; `after` stays until the new result replaces it.
+    public var isAdjusting = false
 
     public var name: String { url.lastPathComponent }
     public var size: String { "\(photo.image.width)×\(photo.image.height)" }
+    /// The side of the square an area preview covers: one tile.
+    public var areaSide: Int { min(256, photo.image.width, photo.image.height) }
+
+    /// The area preview square centred on `point` (pixels of the original), kept inside the photo.
+    public func area(centeredAt point: CGPoint) -> CGRect {
+        let side = areaSide
+        let left = min(max(Int(point.x) - side / 2, 0), photo.image.width - side)
+        let top = min(max(Int(point.y) - side / 2, 0), photo.image.height - side)
+        return CGRect(x: left, y: top, width: side, height: side)
+    }
 
     fileprivate init(url: URL) throws {
         self.url = url
@@ -65,6 +84,7 @@ public final class Session {
 
     private let engine: any Upscaling
     private var task: Task<Void, Never>?
+    private var working: Item?
 
     public init(engine: any Upscaling) {
         self.engine = engine
@@ -88,12 +108,9 @@ public final class Session {
         guard task == nil, let item = selected else { return }
         let (model, creativity, image) = (model, creativity, item.photo.image)
         let target = size.pixels(width: image.width, height: image.height, isPro: true)
-        item.progress = 0
+        begin(item, .restoring)
         task = Task {
-            defer {
-                item.progress = nil
-                task = nil
-            }
+            defer { end(item) }
             do {
                 let result = try await engine.upscale(image, model: model, creativity: creativity) { done, total in
                     Task { @MainActor in
@@ -104,6 +121,8 @@ public final class Session {
                 let sized = result.resized(width: target.width, height: target.height)
                 item.result = sized
                 item.after = try item.photo.makeCGImage(sized)
+                item.restoredWith = model.name
+                item.isAdjusting = false
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription
@@ -113,18 +132,26 @@ public final class Session {
 
     /// Restores only the face area, a single tile: a minute, not many, to judge the settings by.
     public func previewSelected() {
-        guard task == nil, let item = selected, let face = item.face else { return }
+        guard let face = selected?.face else { return }
+        preview(area: face)
+    }
+
+    /// Restores one area, a single tile: a minute or so, not many, to judge the settings by.
+    public func preview(area: CGRect) {
+        guard task == nil, let item = selected else { return }
         let (model, creativity) = (model, creativity)
-        let crop = item.photo.image.cropped(to: face)
-        item.progress = 0
+        let crop = item.photo.image.cropped(to: area)
+        begin(item, .previewing)
         task = Task {
-            defer {
-                item.progress = nil
-                task = nil
-            }
+            defer { end(item) }
             do {
-                let result = try await engine.upscale(crop, model: model, creativity: creativity) { _, _ in }
+                let result = try await engine.upscale(crop, model: model, creativity: creativity) { done, total in
+                    Task { @MainActor in
+                        if item.progress != nil { item.progress = Double(done) / Double(total) }
+                    }
+                }
                 item.preview = try item.photo.makeCGImage(result)
+                item.previewArea = area
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription
@@ -134,6 +161,30 @@ public final class Session {
 
     public func cancel() {
         task?.cancel()
+    }
+
+    /// Takes a photo out of the window. Never touches the file.
+    public func remove(_ item: Item) {
+        if working === item { task?.cancel() }
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items.remove(at: index)
+        if selection == item.id { selection = items.indices.contains(index) ? items[index].id : items.last?.id }
+    }
+
+    private func begin(_ item: Item, _ activity: Item.Activity) {
+        working = item
+        item.activity = activity
+        item.startedAt = .now
+        item.progress = 0
+        if activity == .previewing { item.preview = nil }
+    }
+
+    private func end(_ item: Item) {
+        item.progress = nil
+        item.activity = nil
+        item.startedAt = nil
+        working = nil
+        task = nil
     }
 
     /// Waits for the photo being restored, if any.

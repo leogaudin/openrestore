@@ -1,3 +1,4 @@
+import AppKit
 import Restore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -6,47 +7,35 @@ struct ContentView: View {
     @Bindable var session: Session
     @Bindable var store: ModelStore
     @State private var isAdding = false
-    @State private var showsPanel = true
-    @State private var showsFace = false
+    @State private var isTargeted = false
 
     var body: some View {
         NavigationSplitView {
-            List(session.items, selection: $session.selection) { item in
-                Row(item: item)
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+            Sidebar(session: session, add: { isAdding = true })
+                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 300)
         } detail: {
-            Group {
+            ZStack {
+                Palette.canvas.ignoresSafeArea()
                 if let item = session.selected {
-                    // The preview exists only for the face, so it is shown there until the whole photo is done.
-                    let previewing = item.after == nil && item.preview != nil
-                    let zoomed = previewing || (showsFace && item.face != nil)
-                    CompareView(before: item.before, after: previewing ? item.preview : item.after,
-                                zoom: zoomed ? item.face : nil, afterIsCrop: previewing)
+                    Stage(session: session, store: store, item: item)
                         .id(item.id)
+                        .transition(.opacity)
                 } else {
-                    ContentUnavailableView("Drop photos here", systemImage: "photo.on.rectangle",
-                                           description: Text("They stay on this Mac."))
+                    Welcome(add: { isAdding = true })
+                }
+                if isTargeted {
+                    RoundedRectangle(cornerRadius: 12).stroke(Palette.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                        .padding(14).allowsHitTesting(false)
                 }
             }
-            .safeAreaInset(edge: .bottom) { Controls(session: session, store: store) }
         }
-        .dropDestination(for: URL.self) { urls, _ in
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .dropDestination(for: URL.self, action: { urls, _ in
             session.add(urls)
             return true
-        }
-        .inspector(isPresented: $showsPanel) {
-            SidePanel(session: session, store: store)
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 380)
-        }
-        .toolbar {
-            Button("Add Photos…", systemImage: "plus") { isAdding = true }
-            Toggle("Zoom on Face", systemImage: "person.crop.square", isOn: $showsFace)
-                .disabled(session.selected?.face == nil)
-            Button("Export…", systemImage: "square.and.arrow.up", action: export)
-                .disabled(session.selected?.after == nil)
-            Button("Settings", systemImage: "sidebar.trailing") { showsPanel.toggle() }
-        }
+        }, isTargeted: { isTargeted = $0 })
+        .tint(Palette.accent)
+        .preferredColorScheme(.dark)
         .fileImporter(isPresented: $isAdding, allowedContentTypes: [.image], allowsMultipleSelection: true) {
             guard case .success(let urls) = $0 else { return }
             // Access lasts as long as the app runs: the photo is written from its metadata later.
@@ -58,13 +47,49 @@ struct ContentView: View {
         .alert(store.message ?? "", isPresented: Binding(
             get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {}
     }
+}
 
-    private func export() {
-        guard let item = session.selected else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = item.exportName
-        panel.directoryURL = item.url.deletingLastPathComponent()
-        if panel.runModal() == .OK, let url = panel.url { session.export(item, to: url) }
+private struct Welcome: View {
+    let add: () -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Text("OpenRestore").font(.display(40))
+            Text("Bring old photos back. Everything stays on this Mac.")
+                .font(.system(size: 14)).foregroundStyle(.secondary)
+            Button("Choose Photos…", action: add).buttonStyle(Primary()).padding(.top, 10)
+            Text("or drop them anywhere in this window").font(.caption).foregroundStyle(.tertiary)
+        }
+    }
+}
+
+private struct Sidebar: View {
+    @Bindable var session: Session
+    let add: () -> Void
+
+    var body: some View {
+        List(session.items, selection: $session.selection) { item in
+            Row(item: item)
+                .contextMenu {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                    Divider()
+                    Button("Remove from List") { session.remove(item) }
+                }
+        }
+        .onDeleteCommand { if let item = session.selected { session.remove(item) } }
+        .scrollContentBackground(.hidden)
+        .background(Palette.panel)
+        .safeAreaInset(edge: .bottom) {
+            Button(action: add) {
+                Label("Add Photos", systemImage: "plus").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(Quiet()).padding(12)
+        }
+        .overlay {
+            if session.items.isEmpty {
+                Text("No photos yet").font(.caption).foregroundStyle(.tertiary)
+            }
+        }
     }
 }
 
@@ -72,40 +97,31 @@ private struct Row: View {
     let item: Item
 
     var body: some View {
-        HStack {
+        HStack(spacing: 10) {
             Image(decorative: item.before, scale: 1).resizable().scaledToFill()
                 .frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 4))
-            VStack(alignment: .leading) {
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Palette.hairline))
+            VStack(alignment: .leading, spacing: 3) {
                 Text(item.name).lineLimit(1).truncationMode(.middle)
-                if let progress = item.progress {
-                    ProgressView(value: progress)
-                } else {
-                    Text(item.after == nil ? item.size : "Restored").font(.caption).foregroundStyle(.secondary)
-                }
+                status
             }
         }
+        .padding(.vertical, 2)
     }
-}
 
-private struct Controls: View {
-    @Bindable var session: Session
-    let store: ModelStore
-
-    var body: some View {
-        HStack(spacing: 16) {
-            Text(session.model.name).foregroundStyle(.secondary)
-            Spacer()
-            if session.isWorking {
-                Button("Stop", action: session.cancel)
-            } else {
-                Button("Preview Face", action: session.previewSelected)
-                    .disabled(session.selected?.face == nil || !store.installed.contains(session.model.id))
-                Button("Restore", action: session.restoreSelected)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(session.selected == nil || !store.installed.contains(session.model.id))
+    @ViewBuilder private var status: some View {
+        if let progress = item.progress, item.activity == .restoring {
+            HStack(spacing: 6) {
+                ProgressView(value: progress).progressViewStyle(.linear).frame(width: 70)
+                Text(progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
             }
+            .font(.caption).foregroundStyle(Palette.accent)
+        } else if item.activity == .previewing {
+            Text("Trying an area…").font(.caption).foregroundStyle(Palette.accent)
+        } else if item.after != nil {
+            Label("Restored", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(Palette.accent)
+        } else {
+            Text(item.size).font(.caption).foregroundStyle(.secondary)
         }
-        .padding(12)
-        .background(.bar)
     }
 }

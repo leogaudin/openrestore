@@ -1,52 +1,56 @@
 import SwiftUI
 
-/// The restored photo over the original, with a divider to drag between them.
+/// The original and the restored photo, with a divider to drag between them.
 struct CompareView: View {
     let before: CGImage
-    let after: CGImage?
-    /// The part of `before` to fill the view with, or nil for the whole photo. `after` covers the same part
-    /// if it is the whole photo, and is used as it is when `afterIsCrop`.
-    var zoom: CGRect? = nil
-    var afterIsCrop = false
-    @State private var divider = 0.5
+    let after: CGImage
+    @State private var divider = 0.0
+    @State private var revealed = false
 
     var body: some View {
-        let before = zoom.flatMap { self.before.cropping(to: $0) } ?? self.before
-        let after = zoom.map { area -> CGImage? in
-            guard let full = self.after, !afterIsCrop else { return self.after }
-            let scale = Double(full.width) / Double(self.before.width)
-            return full.cropping(to: area.applying(.init(scaleX: scale, y: scale)))
-        } ?? self.after
-        return GeometryReader { space in
-            let scale = min(space.size.width / Double(before.width), space.size.height / Double(before.height))
-            let size = CGSize(width: Double(before.width) * scale, height: Double(before.height) * scale)
+        Fitted(width: before.width, height: before.height) { size in
             ZStack(alignment: .leading) {
-                picture(before, size)
-                if let after {
-                    picture(after, size)
-                        .mask(alignment: .trailing) { Rectangle().frame(width: size.width * (1 - divider)) }
-                    Rectangle().fill(.white).frame(width: 2).shadow(radius: 2)
-                        .offset(x: size.width * divider - 1)
-                }
+                pictureView(before, size)
+                pictureView(after, size)
+                    .mask(alignment: .trailing) { Rectangle().frame(width: size.width * (1 - divider)) }
+                Rectangle().fill(.white.opacity(0.9)).frame(width: 1.5).shadow(radius: 3)
+                    .offset(x: size.width * divider - 0.75)
+                Handle().offset(x: size.width * divider - 15, y: 0)
+                label("Original").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                label("Restored").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
-            .frame(width: size.width, height: size.height)
+            .clipShape(.rect(cornerRadius: 2))
+            .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged {
+                revealed = true
                 divider = min(max($0.location.x / size.width, 0), 1)
             })
-            .position(x: space.size.width / 2, y: space.size.height / 2)
             .accessibilityElement()
-            .accessibilityLabel(after == nil ? "The original photo" : "Before and after")
-            .accessibilityValue(after == nil ? "" : "\(Int(divider * 100)) percent original")
+            .accessibilityLabel("Before and after")
+            .accessibilityValue("\(Int(divider * 100)) percent original")
             .accessibilityAdjustableAction { direction in
                 divider = min(max(divider + (direction == .increment ? 0.1 : -0.1), 0), 1)
             }
         }
-        .padding()
+        .padding(28)
+        .onAppear {
+            // The restored photo is shown first, then the original is swept in to the middle.
+            withAnimation(.easeInOut(duration: 1.1).delay(0.25)) { if !revealed { divider = 0.5 } }
+        }
     }
 
-    private func picture(_ image: CGImage, _ size: CGSize) -> some View {
-        Image(decorative: image, scale: 1).resizable().interpolation(.high)
-            .frame(width: size.width, height: size.height)
+    private func label(_ text: String) -> some View {
+        Text(text.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.2)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(.black.opacity(0.55), in: .capsule).padding(12)
+    }
+
+    private struct Handle: View {
+        var body: some View {
+            Image(systemName: "arrow.left.and.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.black)
+                .frame(width: 30, height: 30).background(.white, in: .circle).shadow(radius: 4)
+                .frame(maxHeight: .infinity)
+        }
     }
 }
