@@ -83,7 +83,7 @@ struct CompareView: View {
             Button { withAnimation(.snappy) { setZoom(zoom / 1.5, size) } } label: { Image(systemName: "minus") }
                 .keyboardShortcut("-", modifiers: .command).help("Zoom out")
             Button { withAnimation(.snappy) { zoom = 1; offset = .zero } } label: {
-                Text(zoom, format: .percent.precision(.fractionLength(0))).monospacedDigit().frame(width: 44)
+                Text(zoom, format: .percent.precision(.fractionLength(0))).font(.mono(12)).frame(width: 48)
             }
             .keyboardShortcut("0", modifiers: .command).help("Fit the photo")
             Button { withAnimation(.snappy) { setZoom(zoom * 1.5, size) } } label: { Image(systemName: "plus") }
@@ -91,15 +91,15 @@ struct CompareView: View {
         }
         .buttonStyle(.plain).font(.system(size: 12, weight: .medium))
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.regularMaterial, in: .capsule)
-        .overlay(Capsule().stroke(Palette.hairline))
+        .background(Palette.panel.opacity(0.94), in: .rect(cornerRadius: Palette.radius))
+        .overlay(RoundedRectangle(cornerRadius: Palette.radius).stroke(Palette.hairline))
         .padding(10)
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+        Text(text.uppercased()).font(.mono(10, .medium)).tracking(0.6).foregroundStyle(.white)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(.black.opacity(0.45), in: .capsule).padding(10)
+            .background(.black.opacity(0.5), in: .rect(cornerRadius: 3)).padding(10)
     }
 
     private struct Handle: View {

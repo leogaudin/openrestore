@@ -1,22 +1,89 @@
 import SwiftUI
 
-/// System colours, so light and dark both follow the Mac: the photo sits on a neutral ground, controls on the window.
-enum Palette {
-    /// A muted indigo: the one colour the app owns.
-    static let accent = Color(red: 0.36, green: 0.42, blue: 0.84)
-    static let canvas = Color(nsColor: .underPageBackgroundColor)
-    static let panel = Color(nsColor: .windowBackgroundColor)
-    static let hairline = Color.primary.opacity(0.1)
+extension Color {
+    /// One colour for light, one for dark, following the window's appearance.
+    init(light: Color, dark: Color) {
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(dark) : NSColor(light)
+        })
+    }
 }
 
-/// The ground a photo sits on: neutral, with a faint light behind the middle.
+/// A darkroom: near-black and near-white neutrals, hairlines, and one safelight-red accent.
+enum Palette {
+    static let canvas = Color(light: Color(red: 0.89, green: 0.89, blue: 0.88), dark: Color(red: 0.047, green: 0.047, blue: 0.055))
+    static let panel = Color(light: Color(red: 0.965, green: 0.965, blue: 0.957), dark: Color(red: 0.09, green: 0.09, blue: 0.10))
+    static let field = Color(light: .white, dark: Color(red: 0.15, green: 0.15, blue: 0.17))
+    static let hairline = Color(light: Color(red: 0.83, green: 0.83, blue: 0.82), dark: Color(red: 0.17, green: 0.17, blue: 0.19))
+    static let accent = Color(light: Color(red: 0.80, green: 0.255, blue: 0.16), dark: Color(red: 0.94, green: 0.345, blue: 0.25))
+    static let onAccent = Color(light: .white, dark: Color(red: 0.10, green: 0.04, blue: 0.03))
+    static let radius: CGFloat = 6
+}
+
+extension Font {
+    /// For numbers and measurements, and the small labels over them.
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight, design: .monospaced)
+    }
+}
+
+struct Primary: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Palette.onAccent)
+            .padding(.horizontal, 16).frame(height: 32)
+            .background(Palette.accent.opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.35),
+                        in: .rect(cornerRadius: Palette.radius))
+    }
+}
+
+struct Secondary: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    var highlighted = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(highlighted ? Palette.accent : Color.primary)
+            .padding(.horizontal, 14).frame(height: 32)
+            .background(Color.primary.opacity(configuration.isPressed ? 0.10 : 0.0), in: .rect(cornerRadius: Palette.radius))
+            .overlay(RoundedRectangle(cornerRadius: Palette.radius).stroke(highlighted ? Palette.accent : Color.primary.opacity(0.22)))
+            .opacity(isEnabled ? 1 : 0.4)
+    }
+}
+
+/// A toggle that looks like a Secondary button, lit when on.
+struct ToolToggle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: { configuration.label }
+            .buttonStyle(Secondary(highlighted: configuration.isOn))
+    }
+}
+
+/// A pop-up control's face: the current value, and a chevron saying it can change.
+struct PopUpFace: View {
+    let text: String
+
+    var body: some View {
+        HStack {
+            Text(text).font(.system(size: 13))
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 10).frame(height: 30)
+        .background(Palette.field, in: .rect(cornerRadius: Palette.radius))
+        .overlay(RoundedRectangle(cornerRadius: Palette.radius).stroke(Palette.hairline))
+        .contentShape(.rect)
+    }
+}
+
+/// The ground a photo sits on.
 struct Canvas: View {
     var body: some View {
-        ZStack {
-            Palette.canvas
-            RadialGradient(colors: [Color.primary.opacity(0.06), .clear], center: .center, startRadius: 0, endRadius: 520)
-        }
-        .ignoresSafeArea()
+        Palette.canvas.ignoresSafeArea()
     }
 }
 
@@ -27,9 +94,9 @@ struct FloatingBar<Content: View>: View {
     var body: some View {
         HStack(spacing: 12) { content }
             .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(.regularMaterial, in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.hairline))
-            .shadow(color: .black.opacity(0.18), radius: 14, y: 5)
+            .background(Palette.panel.opacity(0.94), in: .rect(cornerRadius: Palette.radius + 2))
+            .overlay(RoundedRectangle(cornerRadius: Palette.radius + 2).stroke(Palette.hairline))
+            .shadow(color: .black.opacity(0.25), radius: 14, y: 5)
             .padding(18)
     }
 }
@@ -58,7 +125,7 @@ func pictureView(_ image: CGImage, _ size: CGSize) -> some View {
 extension View {
     /// The look of a photo on the canvas: rounded, lifted a little.
     func photoFrame() -> some View {
-        clipShape(.rect(cornerRadius: 8)).shadow(color: .black.opacity(0.22), radius: 12, y: 4)
+        clipShape(.rect(cornerRadius: 4)).shadow(color: .black.opacity(0.28), radius: 14, y: 5)
     }
 }
 
@@ -67,14 +134,17 @@ struct Steps: View {
     let current: Int
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 14) {
             ForEach(Array(["Prepare", "Restore", "Review"].enumerated()), id: \.offset) { index, name in
-                Text(name).foregroundStyle(index == current ? Color.primary : Color.secondary.opacity(0.7))
-                    .fontWeight(index == current ? .semibold : .regular)
-                if index < 2 { Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.quaternary) }
+                Text(name.uppercased()).font(.mono(10.5, index == current ? .semibold : .regular)).tracking(0.9)
+                    .foregroundStyle(index == current ? Color.primary : Color.secondary.opacity(0.75))
+                    .padding(.vertical, 4)
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(index == current ? Palette.accent : .clear).frame(height: 2)
+                    }
+                if index < 2 { Text("/").font(.mono(10.5)).foregroundStyle(.quaternary) }
             }
         }
-        .font(.system(size: 12))
         .animation(.smooth, value: current)
     }
 }

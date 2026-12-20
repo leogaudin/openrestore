@@ -55,7 +55,7 @@ private struct PrepareView: View {
                     Button("Try Another Area") { item.showsPreview = false; item.selection = nil; item.isChoosingArea = true }
                     Button("Back to the Photo") { item.showsPreview = false }
                     Button("Restore the Whole Photo") { item.showsPreview = false; session.restoreSelected() }
-                        .buttonStyle(.borderedProminent).disabled(!installed)
+                        .buttonStyle(Primary()).disabled(!installed)
                 }
             } else {
                 photo
@@ -65,7 +65,7 @@ private struct PrepareView: View {
                             .font(.callout)
                         Button("Cancel") { item.selection = nil; item.isChoosingArea = false }
                         Button("Restore This Area") { item.selection.map(session.preview(area:)) }
-                            .buttonStyle(.borderedProminent).disabled(item.selection == nil || !installed)
+                            .buttonStyle(Primary()).disabled(item.selection == nil || !installed)
                     }
                 }
             }
@@ -124,9 +124,9 @@ private struct WorkingView: View {
             Spacer(minLength: 0)
             picture
             VStack(spacing: 8) {
-                Text(item.isStopping ? "Stopping…" : isArea ? "Restoring this area" : "Restoring").font(.title2.weight(.semibold))
+                Text(item.isStopping ? "Stopping…" : isArea ? "Restoring this area" : "Restoring").font(.system(size: 20, weight: .semibold))
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    Text(detail).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    Text(detail).font(.mono(12)).foregroundStyle(.secondary)
                 }
                 // Within one tile nothing is reported, so the bar says only that it is working until a tile is done.
                 Tips(startedAt: item.startedAt)
@@ -136,7 +136,7 @@ private struct WorkingView: View {
                     ProgressView(value: item.progress).frame(width: 260).animation(.smooth, value: item.progress)
                 }
             }
-            Button("Stop", action: session.cancel).buttonStyle(.bordered).controlSize(.large).disabled(item.isStopping)
+            Button("Stop", action: session.cancel).buttonStyle(Secondary()).disabled(item.isStopping)
             Spacer(minLength: 0)
         }
         .padding(28)
@@ -207,7 +207,7 @@ private struct ReviewView: View {
                 FloatingBar {
                     Label("Restored", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Palette.accent)
                     Text("\(item.restoredWith ?? "") · \(after.width)×\(after.height) pixels")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.mono(12)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -244,7 +244,7 @@ struct ModelSheet: View {
             .scrollClipDisabled(false)
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                Button("Done") { dismiss() }.buttonStyle(Primary()).keyboardShortcut(.defaultAction)
             }
             .padding(18)
         }
@@ -265,18 +265,18 @@ private struct Card: View {
             Button { session.model = model } label: {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                        .foregroundStyle(selected ? Color.accentColor : .secondary).padding(.top, 2)
+                        .foregroundStyle(selected ? Palette.accent : .secondary).padding(.top, 2)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
                             Text(model.name).font(.system(size: 14, weight: .medium))
                             if model == .recommended {
-                                Text("Recommended").font(.caption2.weight(.medium))
+                                Text("RECOMMENDED").font(.mono(9.5, .medium)).tracking(0.6)
                                     .padding(.horizontal, 7).padding(.vertical, 2)
-                                    .background(Color.accentColor.opacity(0.15), in: .capsule).foregroundStyle(Color.accentColor)
+                                    .background(Palette.accent.opacity(0.16), in: .rect(cornerRadius: 3)).foregroundStyle(Palette.accent)
                             }
                         }
                         Text(model.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                        Text(model.bytes, format: .byteCount(style: .file)).font(.caption).foregroundStyle(.tertiary)
+                        Text(model.bytes, format: .byteCount(style: .file)).font(.mono(11)).foregroundStyle(.tertiary)
                         if let progress = store.progress[model.id] { ProgressView(value: progress).padding(.top, 4) }
                     }
                     Spacer(minLength: 0)
@@ -286,15 +286,15 @@ private struct Card: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
             if store.progress[model.id] != nil {
-                Button("Cancel") { store.cancel(model) }.buttonStyle(.bordered)
+                Button("Cancel") { store.cancel(model) }.buttonStyle(Secondary())
             } else if !installed {
-                Button("Download") { store.install(model) }.buttonStyle(.bordered)
+                Button("Download") { store.install(model) }.buttonStyle(Secondary())
             } else {
                 Label("Installed", systemImage: "checkmark").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(14)
-        .background(Color.primary.opacity(selected ? 0.07 : 0.03), in: .rect(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? Color.accentColor.opacity(0.6) : Palette.hairline))
+        .background(Color.primary.opacity(selected ? 0.07 : 0.03), in: .rect(cornerRadius: Palette.radius))
+        .overlay(RoundedRectangle(cornerRadius: Palette.radius).stroke(selected ? Palette.accent.opacity(0.7) : Palette.hairline))
     }
 }

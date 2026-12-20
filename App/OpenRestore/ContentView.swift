@@ -31,17 +31,12 @@ struct ContentView: View {
                         .padding(14).allowsHitTesting(false)
                 }
             }
-            .inspector(isPresented: $showsInspector) {
+            .inspector(isPresented: Binding(get: { showsInspector && session.selected != nil }, set: { showsInspector = $0 })) {
                 Inspector(session: session, store: store)
                     .inspectorColumnWidth(min: 260, ideal: 290, max: 340)
             }
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) { actions }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Options", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("Show or hide the options")
-            }
-        }
+        .toolbar { toolbarContent }
         .tint(Palette.accent)
         .dropDestination(for: URL.self, action: { urls, _ in
             session.add(urls)
@@ -61,6 +56,20 @@ struct ContentView: View {
 
     private var installed: Bool { store.installed.contains(session.model.id) }
 
+    @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
+        // The buttons draw their own faces; macOS 26 would put a glass pill behind them.
+        if #available(macOS 26, *) {
+            ToolbarItemGroup(placement: .primaryAction) { actions }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItemGroup(placement: .primaryAction) { actions }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            if session.selected != nil {
+                Button("Options", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("Show or hide the options")
+            }
+        }
+    }
+
     @ViewBuilder private var actions: some View {
         if let item = session.selected {
             switch item.phase {
@@ -72,28 +81,28 @@ struct ContentView: View {
                 })) {
                     Label("Try an Area", systemImage: "crop")
                 }
-                .toggleStyle(.button).help("Restore just one area first, to judge the options")
+                .toggleStyle(ToolToggle()).help("Restore just one area first, to judge the options")
                 .disabled(!installed)
                 restoreButton
             case .working:
                 EmptyView()
             case .review:
                 Button("Restore Again") { item.isAdjusting = true }
-                Button("Export") { export(item) }.buttonStyle(.borderedProminent)
+                Button("Export") { export(item) }.buttonStyle(Primary())
             }
         }
     }
 
     @ViewBuilder private var restoreButton: some View {
         if installed {
-            Button("Restore", action: requestRestore).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            Button("Restore", action: requestRestore).buttonStyle(Primary()).keyboardShortcut(.defaultAction)
         } else if let progress = store.progress[session.model.id] {
             HStack(spacing: 8) {
                 ProgressView(value: progress).frame(width: 90)
                 Button("Cancel") { store.cancel(session.model) }
             }
         } else {
-            Button("Get Model") { store.install(session.model) }.buttonStyle(.borderedProminent)
+            Button("Get Model") { store.install(session.model) }.buttonStyle(Primary())
                 .help("Download \(session.model.name), \(session.model.bytes.formatted(.byteCount(style: .file)))")
         }
     }
@@ -140,23 +149,23 @@ private struct Welcome: View {
             ZStack {
                 ForEach(0..<3) { index in
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(LinearGradient(colors: [Palette.accent.opacity(0.35 + 0.15 * Double(index)),
-                                                      Color.primary.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .fill(LinearGradient(colors: [Color.primary.opacity(0.16 + 0.06 * Double(index)),
+                                                      Color.primary.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing))
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.hairline))
                         .frame(width: 96, height: 120)
                         .rotationEffect(.degrees(Double(index - 1) * 9))
                         .offset(x: Double(index - 1) * 16, y: Double(abs(index - 1)) * 3)
                         .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
                 }
-                Image(systemName: "sparkles").font(.system(size: 22)).foregroundStyle(.white)
+                Image(systemName: "sparkles").font(.system(size: 22)).foregroundStyle(Palette.accent)
                     .offset(x: 30, y: -38)
             }
             .frame(height: 140)
-            Text("OpenRestore").font(.system(size: 30, weight: .semibold))
+            Text("OpenRestore").font(.system(size: 28, weight: .semibold))
             Text("Bring old photos back. Everything stays on this Mac.")
                 .font(.system(size: 14)).foregroundStyle(.secondary)
-            Button("Choose Photos", action: add).buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)
-            Text("or drop them anywhere in this window").font(.caption).foregroundStyle(.tertiary)
+            Button("Choose Photos", action: add).buttonStyle(Primary()).padding(.top, 6)
+            Text("OR DROP THEM ANYWHERE IN THIS WINDOW").font(.mono(10)).tracking(0.8).foregroundStyle(.tertiary)
         }
     }
 }
@@ -180,7 +189,7 @@ private struct Sidebar: View {
             Button(action: add) {
                 Label("Add Photos", systemImage: "plus").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered).controlSize(.large).padding(12)
+            .buttonStyle(Secondary()).padding(12)
         }
         .overlay {
             if session.items.isEmpty {
@@ -196,8 +205,8 @@ private struct Row: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(decorative: item.before, scale: 1).resizable().scaledToFill()
-                .frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 4))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Palette.hairline))
+                .frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 3))
+                .overlay(RoundedRectangle(cornerRadius: 3).stroke(Palette.hairline))
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name).lineLimit(1).truncationMode(.middle)
                 status
@@ -212,13 +221,13 @@ private struct Row: View {
                 ProgressView(value: progress).progressViewStyle(.linear).frame(width: 70)
                 Text(progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
             }
-            .font(.caption).foregroundStyle(Color.accentColor)
+            .font(.mono(11)).foregroundStyle(Palette.accent)
         } else if item.activity == .previewing {
-            Text("Trying an area…").font(.caption).foregroundStyle(Color.accentColor)
+            Text("Trying an area…").font(.mono(11)).foregroundStyle(Palette.accent)
         } else if item.after != nil {
-            Label("Restored", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(Color.accentColor)
+            Label("Restored", systemImage: "checkmark.circle.fill").font(.mono(11)).foregroundStyle(Palette.accent)
         } else {
-            Text(item.size).font(.caption).foregroundStyle(.secondary)
+            Text(item.size).font(.mono(11)).foregroundStyle(.secondary)
         }
     }
 }
