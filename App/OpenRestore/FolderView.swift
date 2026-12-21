@@ -1,0 +1,110 @@
+import AppKit
+import Pipeline
+import Restore
+import SwiftUI
+
+/// A folder's screen: what was found, then how it is going, then where it went.
+struct FolderView: View {
+    let session: Session
+    @Bindable var run: FolderRun
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.system(size: 22, weight: .semibold))
+                Text(subtitle).font(.mono(12)).foregroundStyle(.secondary)
+                if run.isRunning {
+                    ProgressView(value: overall).animation(.smooth, value: overall).padding(.top, 6)
+                }
+            }
+            if let folder = run.plan?.destination ?? run.destination {
+                HStack(spacing: 10) {
+                    Image(systemName: "folder").foregroundStyle(.secondary)
+                    Text("Saved in \(folder.path(percentEncoded: false).abbreviatingHome)")
+                        .font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    if run.plan != nil {
+                        Button("Change Folder", action: changeDestination).buttonStyle(Secondary())
+                    }
+                }
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    if let plan = run.plan {
+                        ForEach(plan.photos, id: \.url) { line($0.url, "\($0.width)×\($0.height)") }
+                    } else {
+                        ForEach(run.jobs) { job in line(job.source, status(job), isFailed: isFailed(job)) }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .background(Palette.panel, in: .rect(cornerRadius: Palette.radius))
+            .overlay(RoundedRectangle(cornerRadius: Palette.radius).stroke(Palette.hairline))
+            Text("Originals are never changed, and nothing already in the folder is replaced.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: 640, alignment: .leading)
+        .padding(28)
+    }
+
+    private var title: String {
+        if let plan = run.plan { return "\(plan.photos.count) photos in \(plan.source.lastPathComponent)" }
+        if run.isStopping { return "Stopping…" }
+        if run.isRunning { return "Restoring \(min(run.done + run.failed + 1, run.jobs.count)) of \(run.jobs.count)" }
+        if run.waiting > 0 { return "Stopped with \(run.waiting) to go" }
+        return run.failed > 0 ? "\(run.done) restored, \(run.failed) couldn't be" : "All \(run.done) restored"
+    }
+
+    private var subtitle: String {
+        if run.plan != nil {
+            return "\(session.model.name) · \(Inspector.duration(run.estimatedSeconds(model: session.model))) in all"
+        }
+        if run.isRunning { return "The Mac stays awake until it's done. You can quit and carry on later." }
+        return [run.modelName, "\(run.done) of \(run.jobs.count) done"].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var overall: Double {
+        (Double(run.done + run.failed) + run.progress) / Double(max(run.jobs.count, 1))
+    }
+
+    private func status(_ job: FolderQueue.Job) -> String {
+        switch job.state {
+        case .waiting: "Waiting"
+        case .running: run.progress.formatted(.percent.precision(.fractionLength(0)))
+        case .done: "Restored"
+        case .failed(let why): why
+        }
+    }
+
+    private func isFailed(_ job: FolderQueue.Job) -> Bool {
+        if case .failed = job.state { true } else { false }
+    }
+
+    private func line(_ url: URL, _ detail: String, isFailed: Bool = false) -> some View {
+        HStack(spacing: 12) {
+            Text(url.lastPathComponent).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 8)
+            Text(detail).font(.mono(11)).foregroundStyle(isFailed ? Palette.accent : Color.secondary)
+                .lineLimit(1).help(detail)
+        }
+        .padding(.horizontal, 14).frame(height: 30)
+    }
+
+    private func changeDestination() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = run.plan?.source
+        panel.prompt = "Save Here"
+        if panel.runModal() == .OK, let url = panel.url { run.choose(destination: url) }
+    }
+}
+
+private extension String {
+    /// The path as a person would say it. In the sandbox the home folder is not the one `~` stands for.
+    var abbreviatingHome: String {
+        let parts = split(separator: "/")
+        return parts.count > 2 && parts[0] == "Users" ? "~/" + parts.dropFirst(2).joined(separator: "/") : self
+    }
+}

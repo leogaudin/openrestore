@@ -6,6 +6,8 @@ import SwiftUI
 /// Lets a developer, or a script, open the app in a given state and take a picture of its window:
 ///
 ///     OpenRestore -debugPhoto <file> -debugStage prepare|selecting|area|working|review
+///                 -debugFolder <folder> -debugRunning YES, or -debugStart YES -debugModel <id> to really run it
+///                 -debugResume YES to show the folder run left unfinished
 ///                 -debugSnapshot <name> -debugSize 1280x800 -debugZoom 3 -appearance dark|light
 ///
 /// The app is sandboxed, so the photo and the picture both live in its own temporary folder
@@ -26,6 +28,19 @@ enum Debug {
         if let name = defaults.string(forKey: "debugStage"), let stage = Session.DebugStage(rawValue: name) {
             session.debugShow(stage)
         }
+        if let folder = defaults.string(forKey: "debugFolder") {
+            session.folderRun.choose(URL(fileURLWithPath: folder))
+            session.isViewingFolder = true
+            if defaults.bool(forKey: "debugRunning") { session.folderRun.debugRunning() }
+            if defaults.bool(forKey: "debugStart") {
+                if let id = defaults.string(forKey: "debugModel"), let model = Model.all.first(where: { $0.id == id }) {
+                    session.model = model
+                }
+                await session.folderRun.start(session.folderSettings)
+                await session.folderRun.finish()
+            }
+        }
+        if defaults.bool(forKey: "debugResume") { session.isViewingFolder = true }
         if let level = defaults.string(forKey: "debugZoom").flatMap(Double.init) {
             try? await Task.sleep(for: .milliseconds(300))
             zoom.set(level)

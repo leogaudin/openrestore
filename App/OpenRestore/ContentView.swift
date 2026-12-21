@@ -39,12 +39,15 @@ struct ContentView: View {
     @State private var zoom = ZoomState()
     @AppStorage("skipLongRestoreWarning") private var skipsWarning = false
 
-    private var inspectorVisible: Bool { showsInspector && session.selected != nil }
+    private var showsFolder: Bool { session.isViewingFolder && session.folderRun.isShown }
+    /// A folder's options can be changed until it starts; a started run keeps the ones it was given.
+    private var hasOptions: Bool { showsFolder ? session.folderRun.plan != nil : session.selected != nil }
+    private var inspectorVisible: Bool { showsInspector && hasOptions }
 
     var body: some View {
         HStack(spacing: 0) {
             if showsSidebar {
-                Sidebar(session: session, add: { isAdding = true })
+                Sidebar(session: session, add: { isAdding = true }, addFolder: chooseFolder)
                     .frame(width: 232)
                     .transition(.move(edge: .leading))
                 Rectangle().fill(Palette.hairline).frame(width: 1)
@@ -55,12 +58,14 @@ struct ContentView: View {
                 Rectangle().fill(Palette.hairline).frame(height: 1)
                 ZStack {
                     Canvas()
-                    if let item = session.selected {
+                    if showsFolder {
+                        FolderView(session: session, run: session.folderRun)
+                    } else if let item = session.selected {
                         Stage(session: session, store: store, item: item, zoom: zoom)
                             .id(item.id)
                             .transition(.opacity)
                     } else {
-                        Welcome(add: { isAdding = true })
+                        Welcome(add: { isAdding = true }, addFolder: chooseFolder)
                     }
                     if isTargeted {
                         RoundedRectangle(cornerRadius: Palette.radius)
@@ -95,6 +100,13 @@ struct ContentView: View {
             get: { session.message != nil }, set: { if !$0 { session.message = nil } })) {}
         .alert(store.message ?? "", isPresented: Binding(
             get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {}
+        .alert(session.folderRun.message ?? "", isPresented: Binding(
+            get: { session.folderRun.message != nil }, set: { if !$0 { session.folderRun.message = nil } })) {}
+        // A folder left unfinished comes back, waiting to be resumed.
+        .task {
+            await session.folderRun.restoreSaved()
+            if session.folderRun.isShown { session.isViewingFolder = true }
+        }
         #if DEBUG
         .task { await Debug.run(session: session, zoom: zoom) }
         #endif
@@ -122,6 +134,20 @@ struct ContentView: View {
         case .alertSecondButtonReturn: session.restoreSelected()
         default: break
         }
+    }
+
+    private func chooseFolder() {
+        guard !session.folderRun.isRunning else {
+            session.isViewingFolder = true
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = "Choose"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        session.folderRun.choose(url)
+        if session.folderRun.isShown { session.isViewingFolder = true }
     }
 
     private func export() {
@@ -176,16 +202,56 @@ private struct TopBar: View {
             // The window's own buttons float over the top left while the sidebar is hidden.
             if !showsSidebar { Color.clear.frame(width: 70, height: 1) }
             IconButton(symbol: "sidebar.left", help: "Show or hide the photos") { showsSidebar.toggle() }
-            if let item = session.selected { Steps(current: item.phase.rawValue) }
+            if showsFolder {
+                Text("FOLDER").font(.mono(11, .medium)).tracking(0.9)
+            } else if let item = session.selected {
+                Steps(current: item.phase.rawValue)
+            }
             Spacer(minLength: 0)
-            if let item = session.selected {
-                actions(item)
-                IconButton(symbol: "sidebar.right", help: "Show or hide the options") { showsInspector.toggle() }
+            if showsFolder || session.selected != nil {
+                if showsFolder { folderActions } else if let item = session.selected { actions(item) }
+                if !showsFolder || session.folderRun.plan != nil {
+                    IconButton(symbol: "sidebar.right", help: "Show or hide the options") { showsInspector.toggle() }
+                }
             }
         }
         .padding(.horizontal, 12).frame(height: 48)
         .background(Palette.panel)
         .gesture(WindowDragGesture())
+    }
+
+    private var showsFolder: Bool { session.isViewingFolder && session.folderRun.isShown }
+
+    private var folderActions: some View {
+        let run = session.folderRun
+        return HStack(spacing: 8) {
+            if run.isRunning {
+                Button("Stop", action: run.stop).buttonStyle(Secondary()).disabled(run.isStopping)
+            } else {
+                Button("Close") { run.close(); session.isViewingFolder = false }.buttonStyle(Secondary())
+                if let plan = run.plan {
+                    if installed {
+                        Button("Restore \(plan.photos.count) Photos") {
+                            let settings = session.folderSettings
+                            Task { await run.start(settings) }
+                        }
+                        .buttonStyle(Primary()).disabled(session.isWorking).keyboardShortcut(.defaultAction)
+                    } else {
+                        restoreButton
+                    }
+                } else {
+                    if let folder = run.destination {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+                            .buttonStyle(Secondary())
+                    }
+                    if run.waiting > 0 || run.failed > 0 {
+                        Button(run.waiting > 0 ? "Resume" : "Try Again", action: run.resume)
+                            .buttonStyle(Primary()).disabled(session.isWorking)
+                    }
+                }
+            }
+        }
+        .fixedSize()
     }
 
     private var canZoom: Bool { session.selected.map { $0.phase == .review || ($0.showsPreview && $0.preview != nil) } ?? false }
@@ -231,6 +297,7 @@ private struct TopBar: View {
     @ViewBuilder private var restoreButton: some View {
         if installed {
             Button("Restore", action: restore).buttonStyle(Primary()).keyboardShortcut(.defaultAction)
+                .disabled(session.folderRun.isRunning)
         } else if let progress = store.progress[session.model.id] {
             HStack(spacing: 8) {
                 ProgressView(value: progress).frame(width: 90)
@@ -247,6 +314,7 @@ private struct TopBar: View {
 
 private struct Welcome: View {
     let add: () -> Void
+    let addFolder: () -> Void
 
     var body: some View {
         VStack(spacing: 18) {
@@ -268,7 +336,11 @@ private struct Welcome: View {
             Text("OpenRestore").font(.system(size: 28, weight: .semibold))
             Text("Bring old photos back. Everything stays on this Mac.")
                 .font(.system(size: 14)).foregroundStyle(.secondary)
-            Button("Choose Photos", action: add).buttonStyle(Primary()).padding(.top, 6)
+            HStack(spacing: 8) {
+                Button("Choose Photos", action: add).buttonStyle(Primary())
+                Button("Restore a Folder", action: addFolder).buttonStyle(Secondary())
+            }
+            .padding(.top, 6)
             Text("OR DROP THEM ANYWHERE IN THIS WINDOW").font(.mono(10)).tracking(0.8).foregroundStyle(.tertiary)
         }
     }
@@ -279,6 +351,7 @@ private struct Welcome: View {
 private struct Sidebar: View {
     @Bindable var session: Session
     let add: () -> Void
+    let addFolder: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -292,9 +365,13 @@ private struct Sidebar: View {
             .padding(.horizontal, 16).padding(.bottom, 8)
             ScrollView {
                 VStack(spacing: 2) {
+                    if session.folderRun.isShown { folderRow }
                     ForEach(session.items) { item in
-                        Row(item: item, selected: session.selection == item.id)
-                            .onTapGesture { session.selection = item.id }
+                        Row(item: item, selected: !session.isViewingFolder && session.selection == item.id)
+                            .onTapGesture {
+                                session.selection = item.id
+                                session.isViewingFolder = false
+                            }
                             .contextMenu {
                                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
                                 Divider()
@@ -305,10 +382,15 @@ private struct Sidebar: View {
                 .padding(.horizontal, 8)
             }
             .overlay {
-                if session.items.isEmpty { Text("No photos yet").font(.caption).foregroundStyle(.tertiary).lineLimit(1).fixedSize() }
+                if session.items.isEmpty && !session.folderRun.isShown { Text("No photos yet").font(.caption).foregroundStyle(.tertiary).lineLimit(1).fixedSize() }
             }
-            Button(action: add) {
-                Label("Add Photos", systemImage: "plus").frame(maxWidth: .infinity)
+            VStack(spacing: 8) {
+                Button(action: add) {
+                    Label("Add Photos", systemImage: "plus").frame(maxWidth: .infinity)
+                }
+                Button(action: addFolder) {
+                    Label("Restore a Folder", systemImage: "folder").frame(maxWidth: .infinity)
+                }
             }
             .buttonStyle(Secondary()).padding(12)
         }
@@ -318,6 +400,23 @@ private struct Sidebar: View {
         .onDeleteCommand { if let item = session.selected { session.remove(item) } }
         .onKeyPress(.upArrow) { move(-1) }
         .onKeyPress(.downArrow) { move(1) }
+    }
+
+    private var folderRow: some View {
+        let run = session.folderRun
+        return HStack(spacing: 10) {
+            Image(systemName: "folder").font(.system(size: 17)).frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(run.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                Text(run.plan.map { "\($0.photos.count) photos" } ?? "\(run.done) of \(run.jobs.count) restored")
+                    .font(.mono(11)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(6)
+        .background(session.isViewingFolder ? Color.primary.opacity(0.09) : .clear, in: .rect(cornerRadius: Palette.radius))
+        .contentShape(.rect)
+        .onTapGesture { session.isViewingFolder = true }
     }
 
     private func move(_ step: Int) -> KeyPress.Result {

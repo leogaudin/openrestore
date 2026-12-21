@@ -1,0 +1,276 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Observation
+import Pipeline
+import UniformTypeIdentifiers
+
+/// Restores every photo of a folder, one after the other, into another folder. What is left to do is saved after
+/// each photo, so a stopped, quit or crashed run carries on where it was.
+@MainActor @Observable
+public final class FolderRun {
+    /// The photos found in a folder, before anything is done with them.
+    public struct Plan: Sendable {
+        public struct Entry: Sendable {
+            public let url: URL
+            public let width, height: Int
+        }
+        public let source: URL
+        public var destination: URL
+        public let photos: [Entry]
+    }
+
+    /// The options every photo of a run is restored and written with.
+    public struct Settings: Codable, Sendable, Equatable {
+        public var model: Model.ID
+        public var creativity: Int
+        public var size: OutputSize
+        /// The type identifier to write; nil follows each original.
+        public var type: String?
+        public var quality: Double
+        public var keepsMetadata: Bool
+        public var sixteenBit: Bool?
+    }
+
+    private struct Saved: Codable {
+        var settings: Settings
+        var name: String
+        var destination: URL
+        /// What the sandbox needs to open the two folders again after a relaunch.
+        var bookmarks: [Data]
+    }
+
+    public private(set) var plan: Plan?
+    public private(set) var jobs: [FolderQueue.Job] = []
+    public private(set) var destination: URL?
+    /// The name of the folder the photos come from.
+    public private(set) var name = ""
+    public private(set) var isRunning = false
+    public private(set) var isStopping = false
+    /// Between 0 and 1 for the photo being restored.
+    public private(set) var progress = 0.0
+    public var message: String?
+
+    public var isShown: Bool { plan != nil || !jobs.isEmpty }
+    public var done: Int { jobs.count { $0.state == .done } }
+    public var failed: Int { jobs.count { if case .failed = $0.state { true } else { false } } }
+    public var waiting: Int { jobs.count { $0.state == .waiting || $0.state == .running } }
+
+    private let engine: any Upscaling
+    private let stateFolder: URL?
+    /// The name of the model a started run uses, which is not necessarily the one chosen since.
+    public var modelName: String? { Model.all.first { $0.id == settings?.model }?.name }
+
+    private var queue: FolderQueue?
+    private var settings: Settings?
+    private var task: Task<Void, Never>?
+
+    private var queueFile: URL? { stateFolder?.appending(path: "queue.json") }
+    private var settingsFile: URL? { stateFolder?.appending(path: "run.json") }
+
+    /// - Parameter stateFolder: where an unfinished run is kept; without one, nothing outlives the app.
+    public init(engine: any Upscaling, stateFolder: URL?) {
+        self.engine = engine
+        self.stateFolder = stateFolder
+    }
+
+    /// The photos directly inside `folder`, by name. Subfolders are left alone, where earlier results may be.
+    public static func photos(in folder: URL) -> [Plan.Entry] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil,
+                                                                  options: .skipsHiddenFiles)) ?? []
+        return files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            .compactMap { url in
+                guard UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
+                      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                      let width = properties[kCGImagePropertyPixelWidth] as? Int,
+                      let height = properties[kCGImagePropertyPixelHeight] as? Int
+                else { return nil }
+                return Plan.Entry(url: url, width: width, height: height)
+            }
+    }
+
+    /// Looks into a folder. Results go to a "Restored" folder inside it unless another is chosen.
+    public func choose(_ source: URL) {
+        guard !isRunning else { return }
+        let found = Self.photos(in: source)
+        guard !found.isEmpty else {
+            message = "There are no photos in \(source.lastPathComponent)."
+            return
+        }
+        jobs = []
+        name = source.lastPathComponent
+        plan = Plan(source: source, destination: source.appending(path: "Restored", directoryHint: .isDirectory),
+                    photos: found)
+    }
+
+    public func choose(destination: URL) {
+        plan?.destination = destination
+    }
+
+    /// About how many seconds the planned photos will take with this model.
+    public func estimatedSeconds(model: Model) -> Double {
+        let learned = UserDefaults.standard.double(forKey: "secondsPerTile." + model.id)
+        let tiles = plan?.photos.reduce(0) { $0 + model.tileCount(width: $1.width, height: $1.height) } ?? 0
+        return Double(tiles) * (learned > 0 ? learned : model.secondsPerTile)
+    }
+
+    public func start(_ settings: Settings) async {
+        guard !isRunning, let plan else { return }
+        do {
+            try FileManager.default.createDirectory(at: plan.destination, withIntermediateDirectories: true)
+            forgetSaved()
+            let file = queueFile ?? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".json")
+            if let stateFolder {
+                try FileManager.default.createDirectory(at: stateFolder, withIntermediateDirectories: true)
+                let bookmarks = [plan.source, plan.destination].compactMap {
+                    try? $0.bookmarkData(options: .withSecurityScope)
+                }
+                let saved = Saved(settings: settings, name: name, destination: plan.destination, bookmarks: bookmarks)
+                try JSONEncoder().encode(saved).write(to: settingsFile!, options: .atomic)
+            }
+            let queue = try FolderQueue(file: file)
+            var taken = Set<String>()
+            try await queue.add(plan.photos.map { entry in
+                let type = settings.type.flatMap { UTType($0) } ?? Self.outputType(of: entry.url)
+                return (entry.url, Self.freeName(for: entry.url, type: type, in: plan.destination, taken: &taken))
+            })
+            self.queue = queue
+            self.settings = settings
+            destination = plan.destination
+            jobs = await queue.jobs
+            self.plan = nil
+            resume()
+        } catch {
+            message = "Couldn't write to \(plan.destination.lastPathComponent)."
+        }
+    }
+
+    /// Brings back a run the app left unfinished, without starting it.
+    public func restoreSaved() async {
+        guard !isShown, let settingsFile, let queueFile,
+              let saved = try? JSONDecoder().decode(Saved.self, from: Data(contentsOf: settingsFile)),
+              let queue = try? FolderQueue(file: queueFile) else { return }
+        for bookmark in saved.bookmarks {
+            var isStale = false
+            let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, bookmarkDataIsStale: &isStale)
+            _ = url?.startAccessingSecurityScopedResource()
+        }
+        let found = await queue.jobs
+        guard found.contains(where: { $0.state != .done }) else { return forgetSaved() }
+        self.queue = queue
+        settings = saved.settings
+        destination = saved.destination
+        name = saved.name
+        jobs = found
+    }
+
+    /// Runs what is waiting, and what failed before.
+    public func resume() {
+        guard !isRunning, let queue, let settings,
+              let model = Model.all.first(where: { $0.id == settings.model }) else { return }
+        isRunning = true
+        isStopping = false
+        task = Task {
+            // A folder can take the night: the Mac stays awake for it.
+            let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled],
+                                                              reason: "Restoring a folder of photos")
+            defer { ProcessInfo.processInfo.endActivity(awake) }
+            do {
+                try await queue.retryFailed()
+                try await queue.run { [engine] job in
+                    await self.show(queue)
+                    try await Self.restore(job, with: engine, model: model, settings: settings) { done, total in
+                        Task { @MainActor in self.progress = Double(done) / Double(total) }
+                    }
+                }
+            } catch {
+                message = "Couldn't save the folder's progress: \(error.localizedDescription)"
+            }
+            await show(queue)
+            isRunning = false
+            isStopping = false
+            if waiting == 0 && failed == 0 { forgetSaved() }
+        }
+    }
+
+    public func stop() {
+        guard isRunning else { return }
+        isStopping = true
+        task?.cancel()
+    }
+
+    /// Waits for the run going on, if any.
+    public func finish() async {
+        await task?.value
+    }
+
+    /// Puts the folder away. Photos already restored stay where they are.
+    public func close() {
+        guard !isRunning else { return }
+        plan = nil
+        jobs = []
+        queue = nil
+        destination = nil
+        forgetSaved()
+    }
+
+    private func show(_ queue: FolderQueue) async {
+        progress = 0
+        jobs = await queue.jobs
+    }
+
+    private func forgetSaved() {
+        for file in [queueFile, settingsFile].compactMap({ $0 }) { try? FileManager.default.removeItem(at: file) }
+    }
+
+    private nonisolated static func outputType(of url: URL) -> UTType {
+        let type = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(CGImageSourceGetType)
+            .flatMap { UTType($0 as String) }
+        let writable = CGImageDestinationCopyTypeIdentifiers() as! [String]
+        return type.flatMap { writable.contains($0.identifier) ? $0 : nil } ?? .tiff
+    }
+
+    /// "name restored.ext", numbered when something already has that name. Nothing is ever replaced.
+    private static func freeName(for source: URL, type: UTType, in folder: URL, taken: inout Set<String>) -> URL {
+        let base = source.deletingPathExtension().lastPathComponent + " restored"
+        let ext = ExportOptions.fileExtension(for: type, original: source)
+        var name = "\(base).\(ext)", number = 1
+        while taken.contains(name.lowercased())
+                || FileManager.default.fileExists(atPath: folder.appending(path: name).path) {
+            number += 1
+            name = "\(base) \(number).\(ext)"
+        }
+        taken.insert(name.lowercased())
+        return folder.appending(path: name)
+    }
+
+    private nonisolated static func restore(_ job: FolderQueue.Job, with engine: any Upscaling, model: Model,
+                                            settings: Settings,
+                                            progress: @escaping @Sendable (Int, Int) -> Void) async throws {
+        let photo = try Photo(contentsOf: job.source)
+        let target = settings.size.pixels(width: photo.image.width, height: photo.image.height, isPro: true)
+        let result = try await engine.upscale(photo.image, model: model, creativity: settings.creativity,
+                                              progress: progress, refining: { _ in })
+        let type = settings.type.flatMap { UTType($0) } ?? photo.outputType
+        try photo.write(result.resized(width: target.width, height: target.height), to: job.destination,
+                        options: ExportOptions(type: type, quality: settings.quality,
+                                               keepsMetadata: settings.keepsMetadata, sixteenBit: settings.sixteenBit))
+    }
+}
+
+#if DEBUG
+extension FolderRun {
+    /// A run part way through, without a model.
+    public func debugRunning() {
+        guard let plan else { return }
+        jobs = plan.photos.enumerated().map { index, entry in
+            FolderQueue.Job.debug(entry.url, state: index < 2 ? .done : index == 2 ? .running : .waiting)
+        }
+        destination = plan.destination
+        self.plan = nil
+        isRunning = true
+        progress = 0.6
+    }
+}
+#endif

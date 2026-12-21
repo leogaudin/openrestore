@@ -30,6 +30,13 @@ public struct ExportOptions: Equatable, Sendable {
         return [UTType.jpeg, .png, .tiff, .heic].filter { writable.contains($0.identifier) }
     }
 
+    /// The extension to write `type` with: the original's own when it is already of that type, so "jpg" stays "jpg".
+    public static func fileExtension(for type: UTType, original: URL) -> String {
+        let own = original.pathExtension
+        if UTType(filenameExtension: own) == type { return own }
+        return type.preferredFilenameExtension ?? own
+    }
+
     public static func name(of type: UTType) -> String {
         switch type {
         case .jpeg: "JPEG"

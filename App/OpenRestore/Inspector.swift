@@ -10,7 +10,10 @@ struct Inspector: View {
     @State private var choosing = false
 
     private var installed: Bool { store.installed.contains(session.model.id) }
-    private var isReviewing: Bool { session.selected?.phase == .review }
+    private var isFolder: Bool { session.isViewingFolder && session.folderRun.isShown }
+    private var isReviewing: Bool { !isFolder && session.selected?.phase == .review }
+    /// The original whose format "same as original" stands for; a folder has many.
+    private var originalType: UTType? { isFolder ? nil : session.selected?.originalType }
 
     private static let sizes: [(String, OutputSize)] = [
         ("2×", .times(2)), ("4×", .times(4)),
@@ -22,7 +25,13 @@ struct Inspector: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if isReviewing { exportSections } else { restoreSections }
+                if isReviewing {
+                    restoredSection
+                    exportSection
+                } else {
+                    restoreSections
+                    if isFolder { exportSection }
+                }
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -53,7 +62,7 @@ struct Inspector: View {
                 PopUpFace(text: Self.sizes.first { $0.1 == session.size }?.0 ?? "")
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-            if let size = session.resultSize {
+            if !isFolder, let size = session.resultSize {
                 Row("Output size", "\(size.width)×\(size.height)")
             }
         }
@@ -70,7 +79,7 @@ struct Inspector: View {
             }
         }
 
-        if let seconds = session.estimatedSeconds {
+        if !isFolder, let seconds = session.estimatedSeconds {
             Group2("Time") {
                 Row("Estimated", Self.duration(seconds))
                 Note("Based on this Mac's speed once you've restored a photo.")
@@ -80,21 +89,26 @@ struct Inspector: View {
 
     // MARK: After restoring
 
-    @ViewBuilder private var exportSections: some View {
+    @ViewBuilder private var restoredSection: some View {
         if let item = session.selected, let after = item.after {
             Group2("Restored") {
                 Row("Model", item.restoredWith ?? "")
                 Row("Output size", "\(after.width)×\(after.height)")
             }
         }
+    }
+
+    private var exportSection: some View {
         Group2("Export") {
           VStack(alignment: .leading, spacing: 18) {
             Menu {
                 Picker("Format", selection: Binding(
                     get: { session.exportType?.identifier ?? "original" },
                     set: { session.exportType = UTType($0) })) {
-                        if let original = session.selected?.originalType {
+                        if let original = originalType {
                             Text("Same as original (\(ExportOptions.name(of: original)))").tag("original")
+                        } else {
+                            Text("Same as each original").tag("original")
                         }
                         ForEach(ExportOptions.formats, id: \.self) { Text(ExportOptions.name(of: $0)).tag($0.identifier) }
                     }
@@ -133,12 +147,13 @@ struct Inspector: View {
     }
 
     private var options: ExportOptions {
-        ExportOptions(type: session.exportType ?? session.selected?.originalType ?? .jpeg)
+        ExportOptions(type: session.exportType ?? originalType ?? .jpeg)
     }
 
     private var formatName: String {
         if let type = session.exportType { return ExportOptions.name(of: type) }
-        return "Same as original (\(ExportOptions.name(of: options.type)))"
+        guard let original = originalType else { return "Same as each original" }
+        return "Same as original (\(ExportOptions.name(of: original)))"
     }
 
     static func duration(_ seconds: Double) -> String {

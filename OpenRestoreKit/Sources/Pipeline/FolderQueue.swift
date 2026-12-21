@@ -12,6 +12,13 @@ public actor FolderQueue {
         public let source: URL
         public let destination: URL
         public internal(set) var state: State
+
+        #if DEBUG
+        /// A job in a given state, for looking at the window.
+        public static func debug(_ source: URL, state: State) -> Job {
+            Job(id: UUID(), source: source, destination: source, state: state)
+        }
+        #endif
     }
 
     public private(set) var jobs: [Job]
@@ -59,7 +66,7 @@ public actor FolderQueue {
                 try update(job.id, .waiting)
                 return
             } catch {
-                try update(job.id, .failed(String(describing: error)))
+                try update(job.id, .failed((error as? LocalizedError)?.errorDescription ?? String(describing: error)))
             }
         }
     }

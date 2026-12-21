@@ -27,6 +27,62 @@ private func picture(in folder: URL) throws -> URL {
     return url
 }
 
+@MainActor @Suite struct FolderRunTests {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    init() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    @Test func restoresAFolderWithoutReplacingAnything() async throws {
+        let original = try picture(in: folder)
+        try Data("notes".utf8).write(to: folder.appendingPathComponent("notes.txt"))
+        let session = Session(engine: Doubler(), stateFolder: folder.appendingPathComponent("state"))
+        session.size = .times(2)
+        let run = session.folderRun
+        run.choose(folder)
+        #expect(run.plan?.photos.map(\.url.lastPathComponent) == [original.lastPathComponent])
+        let out = folder.appendingPathComponent("Restored")
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        try Data("kept".utf8).write(to: out.appendingPathComponent("old restored.png"))
+
+        await run.start(session.folderSettings)
+        await run.finish()
+        #expect(run.done == 1 && run.failed == 0 && !run.isRunning)
+        #expect(try Data(contentsOf: out.appendingPathComponent("old restored.png")) == Data("kept".utf8))
+        #expect(try Photo(contentsOf: out.appendingPathComponent("old restored 2.png")).image.width == 40)
+    }
+
+    @Test func carriesOnWhereAnEarlierRunStopped() async throws {
+        _ = try picture(in: folder)
+        let state = folder.appendingPathComponent("state")
+        let first = Session(engine: Failing(), stateFolder: state).folderRun
+        first.choose(folder)
+        await first.start(Session(engine: Failing()).folderSettings)
+        await first.finish()
+        #expect(first.failed == 1)
+
+        let second = Session(engine: Doubler(), stateFolder: state).folderRun
+        await second.restoreSaved()
+        #expect(second.failed == 1 && !second.isRunning)
+        second.resume()
+        await second.finish()
+        #expect(second.done == 1)
+
+        let third = Session(engine: Doubler(), stateFolder: state).folderRun
+        await third.restoreSaved()
+        #expect(!third.isShown)
+    }
+}
+
+private struct Failing: Upscaling {
+    func upscale(_ image: RGBImage, model: Model, creativity: Int,
+                 progress: @escaping @Sendable (Int, Int) -> Void,
+                 refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage {
+        throw MissingModel(name: model.name)
+    }
+}
+
 @MainActor @Suite struct SessionTests {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 

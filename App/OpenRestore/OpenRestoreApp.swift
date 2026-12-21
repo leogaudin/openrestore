@@ -5,7 +5,8 @@ import SwiftUI
 struct OpenRestoreApp: App {
     private static let models = URL.applicationSupportDirectory.appending(path: "Models", directoryHint: .isDirectory)
 
-    @State private var session = Session(engine: Engine(modelsFolder: models))
+    @State private var session = Session(engine: Engine(modelsFolder: models),
+                                         stateFolder: models.deletingLastPathComponent().appending(path: "Folder run"))
     @State private var store = ModelStore(folder: models)
     @AppStorage("appearance") private var appearance = Appearance.system
 

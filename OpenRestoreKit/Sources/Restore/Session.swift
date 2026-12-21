@@ -76,7 +76,7 @@ public final class Item: Identifiable {
 
     /// The name offered when exporting: the original's, marked as restored, in the format chosen.
     public func exportName(as type: UTType? = nil) -> String {
-        let ext = (type ?? photo.outputType).preferredFilenameExtension ?? url.pathExtension
+        let ext = ExportOptions.fileExtension(for: type ?? photo.outputType, original: url)
         return url.deletingPathExtension().lastPathComponent + " restored." + ext
     }
 
@@ -87,7 +87,11 @@ public final class Item: Identifiable {
 @MainActor @Observable
 public final class Session {
     public private(set) var items: [Item] = []
-    public var selection: Item.ID?
+    public var selection: Item.ID? {
+        didSet { if selection != oldValue { isViewingFolder = false } }
+    }
+    /// True while the window shows the folder's screen rather than a photo.
+    public var isViewingFolder = false
     public var model = Model.recommended
     public var size = OutputSize.times(4)
     /// 0 stays closest to the original; 8 adds the most.
@@ -99,7 +103,9 @@ public final class Session {
     /// nil follows the original.
     public var exportSixteenBit: Bool?
     public var message: String?
-    public var isWorking: Bool { task != nil }
+    public var isWorking: Bool { task != nil || folderRun.isRunning }
+    /// A whole folder, restored on its own screen.
+    public let folderRun: FolderRun
     public var selected: Item? { items.first { $0.id == selection } }
 
     /// The size the selected photo would come out at.
@@ -120,8 +126,15 @@ public final class Session {
     private var task: Task<Void, Never>?
     private var working: Item?
 
-    public init(engine: any Upscaling) {
+    public init(engine: any Upscaling, stateFolder: URL? = nil) {
         self.engine = engine
+        folderRun = FolderRun(engine: engine, stateFolder: stateFolder)
+    }
+
+    /// The options as they stand, for every photo of a folder.
+    public var folderSettings: FolderRun.Settings {
+        FolderRun.Settings(model: model.id, creativity: creativity, size: size, type: exportType?.identifier,
+                           quality: exportQuality, keepsMetadata: keepsMetadata, sixteenBit: exportSixteenBit)
     }
 
     public func add(_ urls: [URL]) {
@@ -139,7 +152,7 @@ public final class Session {
     }
 
     public func restoreSelected() {
-        guard task == nil, let item = selected else { return }
+        guard !isWorking, let item = selected else { return }
         let (model, creativity, image) = (model, creativity, item.photo.image)
         let target = size.pixels(width: image.width, height: image.height, isPro: true)
         begin(item, .restoring)
@@ -181,7 +194,7 @@ public final class Session {
 
     /// Restores one area, a single tile: a minute or so, not many, to judge the settings by.
     public func preview(area: CGRect) {
-        guard task == nil, let item = selected else { return }
+        guard !isWorking, let item = selected else { return }
         let (model, creativity) = (model, creativity)
         let crop = item.photo.image.cropped(to: area)
         begin(item, .previewing)
