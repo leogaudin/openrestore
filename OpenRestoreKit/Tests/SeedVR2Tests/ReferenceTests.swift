@@ -14,7 +14,7 @@ private let environment = ProcessInfo.processInfo.environment
 func matchesMLXGen() throws {
     let input = try Photo(contentsOf: URL(fileURLWithPath: environment["SEEDVR2_INPUT"]!)).image
     let want = try Photo(contentsOf: URL(fileURLWithPath: environment["SEEDVR2_REFERENCE"]!)).image
-    let got = try SeedVR2Upscaler(folder: URL(fileURLWithPath: environment["SEEDVR2_WEIGHTS"]!)).upscale(input)
+    let got = try SeedVR2Upscaler(folder: URL(fileURLWithPath: environment["SEEDVR2_WEIGHTS"]!)).upscale(input, steps: 1)
     #expect(got.width == want.width && got.height == want.height)
     let squared = zip(got.pixels, want.pixels).reduce(Float(0)) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }
     let psnr = 10 * log10(1 / (squared / Float(want.pixels.count)))

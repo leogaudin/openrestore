@@ -6,8 +6,10 @@ import SeedVR2
 
 /// Enlarges pixels. The app uses `Engine`; tests stand in for it.
 public protocol Upscaling: Sendable {
+    /// `refining` is told when a model starts and stops redoing part of the picture.
     func upscale(_ image: RGBImage, model: Model, creativity: Int,
-                 progress: @escaping @Sendable (Int, Int) -> Void) async throws -> RGBImage
+                 progress: @escaping @Sendable (Int, Int) -> Void,
+                 refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage
 }
 
 public struct MissingModel: Error, LocalizedError {
@@ -32,7 +34,8 @@ public actor Engine: Upscaling {
     }
 
     public func upscale(_ image: RGBImage, model: Model, creativity: Int,
-                        progress: @escaping @Sendable (Int, Int) -> Void) async throws -> RGBImage {
+                        progress: @escaping @Sendable (Int, Int) -> Void,
+                        refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage {
         let files = model.files.map { folder.appending(path: $0.location) }
         guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else {
             throw MissingModel(name: model.name)
@@ -51,7 +54,7 @@ public actor Engine: Upscaling {
         }
         switch loaded!.upscaler {
         case .kandinsky(let upscaler): return try upscaler.upscale(image, creativity: creativity, progress: progress)
-        case .seedvr2(let upscaler): return try upscaler.upscale(image, progress: progress)
+        case .seedvr2(let upscaler): return try upscaler.upscale(image, progress: progress, refining: refining)
         case .fast(let upscaler): return try upscaler.upscale(image, progress: progress)
         }
     }

@@ -22,6 +22,7 @@ let package = Package(
                                                  .product(name: "MLXRandom", package: "mlx-swift")]),
         .target(name: "SeedVR2", dependencies: ["Pipeline", .product(name: "MLX", package: "mlx-swift"),
                                                .product(name: "MLXFast", package: "mlx-swift"),
+                                               .product(name: "MLXFFT", package: "mlx-swift"),
                                                .product(name: "MLXRandom", package: "mlx-swift")]),
         .testTarget(name: "SeedVR2Tests", dependencies: ["SeedVR2", "Pipeline"]),
         .testTarget(name: "KandinskyTests", dependencies: ["Kandinsky", "Pipeline"]),

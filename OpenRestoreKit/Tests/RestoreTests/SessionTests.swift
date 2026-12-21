@@ -8,7 +8,8 @@ import UniformTypeIdentifiers
 
 private struct Doubler: Upscaling {
     func upscale(_ image: RGBImage, model: Model, creativity: Int,
-                 progress: @escaping @Sendable (Int, Int) -> Void) async throws -> RGBImage {
+                 progress: @escaping @Sendable (Int, Int) -> Void,
+                 refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage {
         try Tiler(tileSize: 16, scale: 2).upscale(image, progress: progress) { tile in
             tile.resized(width: 32, height: 32)
         }

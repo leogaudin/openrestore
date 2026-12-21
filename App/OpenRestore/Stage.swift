@@ -158,7 +158,9 @@ private struct WorkingView: View {
         let elapsed = Date.now.timeIntervalSince(started)
         let progress = item.progress ?? 0
         var text = "\(session.model.name) · \(Duration.seconds(Int(elapsed)).formatted(.time(pattern: .minuteSecond)))"
-        if !isArea, progress > 0.04, elapsed > 10 {
+        if item.isRefining {
+            text += " · redoing a grainy part, a few minutes more"
+        } else if !isArea, progress > 0.04, elapsed > 10 {
             let left = Int((elapsed * (1 - progress) / progress / 60).rounded(.up))
             text += " · about \(max(left, 1)) min left"
         }

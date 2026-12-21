@@ -20,8 +20,8 @@ let result: RGBImage
 if model.pathExtension == "mlpackage" {
     result = try await FastUpscaler(package: model).upscale(photo.image)
 } else if FileManager.default.fileExists(atPath: model.appendingPathComponent("pos_emb.safetensors").path) {
-    // SeedVR2: the fourth argument is the number of steps.
-    let steps = arguments.count > 3 ? Int(arguments[3]) ?? 1 : 1
+    // SeedVR2: the fourth argument is the number of steps; without it, one, and four where one leaves a grid.
+    let steps = arguments.count > 3 ? Int(arguments[3]) : nil
     result = try SeedVR2Upscaler(folder: model).upscale(photo.image, steps: steps)
 } else {
     let creativity = arguments.count > 3 ? Int(arguments[3]) ?? 0 : 0

@@ -48,10 +48,14 @@ public final class SeedVR2Upscaler {
         }
     }
 
-    /// - Parameter steps: 1 is the model's own setting; more steps give the model more room to invent.
-    public func upscale(_ image: RGBImage, steps: Int = 1, seed: UInt64 = 42,
-                        progress: ((Int, Int) -> Void)? = nil) throws -> RGBImage {
-        precondition(steps >= 1, "At least one step")
+    /// - Parameters:
+    ///   - steps: more steps give the model more room to invent. Left out, a tile takes the model's own single step,
+    ///     and is redone in four when that step left its noise behind as a fine grid.
+    ///   - refining: told when such a redo starts and ends, as it takes several times longer than the first try.
+    public func upscale(_ image: RGBImage, steps: Int? = nil, seed: UInt64 = 42,
+                        progress: ((Int, Int) -> Void)? = nil,
+                        refining: ((Bool) -> Void)? = nil) throws -> RGBImage {
+        precondition(steps ?? 1 >= 1, "At least one step")
         var transformer: Transformer?
         let tiles = Self.tiler.tileCount(width: image.width, height: image.height)
         var processed = 0
@@ -60,14 +64,14 @@ public final class SeedVR2Upscaler {
         }, process: { tile in
             if transformer == nil { transformer = Transformer(weights: try Self.load(folder, "transformer"), bits: bits) }
             var tile = tile
-            tile.latent = try denoise(tile.condition, transformer!, steps: steps, seed: seed)
+            tile.latent = try denoise(tile.condition, transformer!, steps: steps ?? 1, seed: seed)
             processed += 1
             if processed == tiles {
                 transformer = nil
                 Memory.clearCache()
             }
             return tile
-        }, finish: { decode($0) })
+        }, finish: { try finish($0, automatic: steps == nil, seed: seed, refining: refining) })
     }
 
     private func encode(_ tile: RGBImage) -> Tile {
@@ -95,12 +99,31 @@ public final class SeedVR2Upscaler {
         return sample
     }
 
-    private func decode(_ tile: Tile) -> RGBImage {
+    private func finish(_ tile: Tile, automatic: Bool, seed: UInt64, refining: ((Bool) -> Void)?) throws -> RGBImage {
         let big = Resize.enlarge(tile.source, by: 4)
         let pixels = MLXArray(big.pixels, [1, big.height, big.width, 3]) * 2 - 1
-        let decoded = clip(vae.decode(tile.latent!.asType(.bfloat16)).asType(.float32), min: -1, max: 1)
+        var decoded = decode(tile.latent!)
+        if automatic && Residue.isPresent(in: decoded, source: pixels) {
+            refining?(true)
+            defer { refining?(false) }
+            // The autoencoder's working memory goes before the transformer comes back.
+            Memory.clearCache()
+            var latent: MLXArray?
+            do {
+                let transformer = Transformer(weights: try Self.load(folder, "transformer"), bits: bits)
+                latent = try denoise(tile.condition, transformer, steps: Residue.refineSteps, seed: seed)
+            }
+            Memory.clearCache()
+            decoded = decode(latent!)
+        }
         let result = (Wavelet.reconstruct(content: decoded, style: pixels) + 1) * 0.5
         return RGBImage(width: big.width, height: big.height, pixels: result.asArray(Float.self))
+    }
+
+    private func decode(_ latent: MLXArray) -> MLXArray {
+        let decoded = clip(vae.decode(latent.asType(.bfloat16)).asType(.float32), min: -1, max: 1)
+        eval(decoded)
+        return decoded
     }
 }
 
