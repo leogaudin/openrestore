@@ -26,11 +26,15 @@ public final class ModelStore {
     private var tasks: [Model.ID: Task<Void, Never>] = [:]
     private let fetch: @Sendable (ModelFile, URL, @escaping @Sendable (Int64) -> Void) async throws -> Void
 
+    private let freeSpace: @Sendable (URL) -> Int64?
+
     public init(folder: URL,
                 fetch: @escaping @Sendable (ModelFile, URL, @escaping @Sendable (Int64) -> Void) async throws -> Void
-                    = ModelStore.download) {
+                    = ModelStore.download,
+                freeSpace: @escaping @Sendable (URL) -> Int64? = Disk.free) {
         self.folder = folder
         self.fetch = fetch
+        self.freeSpace = freeSpace
         refresh()
     }
 
@@ -46,6 +50,11 @@ public final class ModelStore {
 
     public func install(_ model: Model) {
         guard tasks[model.id] == nil else { return }
+        let missing = model.files.filter { !has($0) }.reduce(0) { $0 + $1.bytes }
+        if let shortfall = Disk.shortfall(of: missing, free: freeSpace(folder), for: model.name) {
+            message = shortfall
+            return
+        }
         progress[model.id] = 0
         tasks[model.id] = Task {
             defer {

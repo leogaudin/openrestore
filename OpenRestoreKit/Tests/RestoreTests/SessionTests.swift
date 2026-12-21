@@ -53,6 +53,18 @@ private func picture(in folder: URL) throws -> URL {
         #expect(try Photo(contentsOf: out.appendingPathComponent("old restored 2.png")).image.width == 40)
     }
 
+    @Test func doesNotStartWithoutRoomForTheResults() async throws {
+        _ = try picture(in: folder)
+        let run = FolderRun(engine: Doubler(), stateFolder: nil, freeSpace: { _ in 1_000_000_000 })
+        run.choose(folder)
+        await run.start(Session(engine: Doubler()).folderSettings)
+        #expect(run.plan != nil && !run.isRunning && run.message?.hasPrefix("Not enough room") == true)
+
+        let store = ModelStore(folder: folder, freeSpace: { _ in 0 })
+        store.install(.recommended)
+        #expect(store.progress.isEmpty && store.message?.hasPrefix("Not enough room for Kandinsky") == true)
+    }
+
     @Test func carriesOnWhereAnEarlierRunStopped() async throws {
         _ = try picture(in: folder)
         let state = folder.appendingPathComponent("state")

@@ -57,6 +57,7 @@ public final class FolderRun {
     public var waiting: Int { jobs.count { $0.state == .waiting || $0.state == .running } }
 
     private let engine: any Upscaling
+    private let freeSpace: @Sendable (URL) -> Int64?
     private let stateFolder: URL?
     /// The name of the model a started run uses, which is not necessarily the one chosen since.
     public var modelName: String? { Model.all.first { $0.id == settings?.model }?.name }
@@ -69,7 +70,9 @@ public final class FolderRun {
     private var settingsFile: URL? { stateFolder?.appending(path: "run.json") }
 
     /// - Parameter stateFolder: where an unfinished run is kept; without one, nothing outlives the app.
-    public init(engine: any Upscaling, stateFolder: URL?) {
+    public init(engine: any Upscaling, stateFolder: URL?,
+                freeSpace: @escaping @Sendable (URL) -> Int64? = Disk.free) {
+        self.freeSpace = freeSpace
         self.engine = engine
         self.stateFolder = stateFolder
     }
@@ -117,6 +120,16 @@ public final class FolderRun {
 
     public func start(_ settings: Settings) async {
         guard !isRunning, let plan else { return }
+        // The results at their largest, uncompressed: compressed formats come out well under this.
+        let depth: Int64 = settings.sixteenBit == true ? 6 : 3
+        let bytes = plan.photos.reduce(Int64(0)) { total, photo in
+            let size = settings.size.pixels(width: photo.width, height: photo.height, isPro: true)
+            return total + Int64(size.width) * Int64(size.height) * depth
+        }
+        if let shortfall = Disk.shortfall(of: bytes, free: freeSpace(plan.destination), for: "the restored photos") {
+            message = shortfall
+            return
+        }
         do {
             try FileManager.default.createDirectory(at: plan.destination, withIntermediateDirectories: true)
             forgetSaved()
