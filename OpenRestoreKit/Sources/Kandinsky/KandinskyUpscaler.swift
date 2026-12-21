@@ -33,11 +33,11 @@ public final class KandinskyUpscaler {
     private func run(_ tile: RGBImage, timestep: Float) throws -> RGBImage {
         let big = Self.bicubic4x(tile)
         let pixels = MLXArray(big.pixels, [1, big.height, big.width, 3]) * 2 - 1
-        let latent = vae.encode(pixels.asType(.bfloat16)).asType(.float32) * Self.latentScale
+        let latent = try vae.encode(pixels.asType(.bfloat16)).asType(.float32) * Self.latentScale
         eval(latent)
         let step = Transformer.bakedTimesteps.firstIndex(of: timestep)!
         let prediction = try transformer(latent, step: step).asType(.float32)
-        let decoded = vae.decode(((latent - timestep * prediction) / Self.latentScale).asType(.bfloat16))
+        let decoded = try vae.decode(((latent - timestep * prediction) / Self.latentScale).asType(.bfloat16))
         let result = (clip(decoded.asType(.float32), min: -1, max: 1) + 1) * 0.5
         return RGBImage(width: big.width, height: big.height, pixels: result.asArray(Float.self))
     }

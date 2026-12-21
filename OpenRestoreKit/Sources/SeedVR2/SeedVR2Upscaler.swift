@@ -60,7 +60,7 @@ public final class SeedVR2Upscaler {
         let tiles = Self.tiler.tileCount(width: image.width, height: image.height)
         var processed = 0
         return try Self.tiler.upscale(image, progress: progress, prepare: { tile in
-            encode(tile)
+            try encode(tile)
         }, process: { tile in
             if transformer == nil { transformer = Transformer(weights: try Self.load(folder, "transformer"), bits: bits) }
             var tile = tile
@@ -74,10 +74,10 @@ public final class SeedVR2Upscaler {
         }, finish: { try finish($0, automatic: steps == nil, seed: seed, refining: refining) })
     }
 
-    private func encode(_ tile: RGBImage) -> Tile {
+    private func encode(_ tile: RGBImage) throws -> Tile {
         let big = Resize.enlarge(tile, by: 4)
         let pixels = MLXArray(big.pixels, [1, big.height, big.width, 3]) * 2 - 1
-        let latent = vae.encode(pixels.asType(.bfloat16)).asType(.float32)
+        let latent = try vae.encode(pixels.asType(.bfloat16)).asType(.float32)
         let condition = concatenated([latent, MLXArray.ones([latent.dim(0), latent.dim(1), latent.dim(2), 1])], axis: -1)
         eval(condition)
         return Tile(source: tile, condition: condition, latent: nil)
@@ -102,7 +102,7 @@ public final class SeedVR2Upscaler {
     private func finish(_ tile: Tile, automatic: Bool, seed: UInt64, refining: ((Bool) -> Void)?) throws -> RGBImage {
         let big = Resize.enlarge(tile.source, by: 4)
         let pixels = MLXArray(big.pixels, [1, big.height, big.width, 3]) * 2 - 1
-        var decoded = decode(tile.latent!)
+        var decoded = try decode(tile.latent!)
         if automatic && Residue.isPresent(in: decoded, source: pixels) {
             refining?(true)
             defer { refining?(false) }
@@ -114,14 +114,14 @@ public final class SeedVR2Upscaler {
                 latent = try denoise(tile.condition, transformer, steps: Residue.refineSteps, seed: seed)
             }
             Memory.clearCache()
-            decoded = decode(latent!)
+            decoded = try decode(latent!)
         }
         let result = (Wavelet.reconstruct(content: decoded, style: pixels) + 1) * 0.5
         return RGBImage(width: big.width, height: big.height, pixels: result.asArray(Float.self))
     }
 
-    private func decode(_ latent: MLXArray) -> MLXArray {
-        let decoded = clip(vae.decode(latent.asType(.bfloat16)).asType(.float32), min: -1, max: 1)
+    private func decode(_ latent: MLXArray) throws -> MLXArray {
+        let decoded = clip(try vae.decode(latent.asType(.bfloat16)).asType(.float32), min: -1, max: 1)
         eval(decoded)
         return decoded
     }

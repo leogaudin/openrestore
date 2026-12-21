@@ -45,7 +45,9 @@ struct VAE {
         return out
     }
 
-    private func resnet(_ input: MLXArray, _ p: String) -> MLXArray {
+    private func resnet(_ input: MLXArray, _ p: String) throws -> MLXArray {
+        // Each block is computed before the next, so a Stop is heard between them.
+        try Task.checkCancellation()
         var y = conv(silu(norm(input, p + ".norm1")), p + ".conv1")
         eval(y)
         y = conv(silu(norm(y, p + ".norm2")), p + ".conv2")
@@ -55,8 +57,8 @@ struct VAE {
         return out
     }
 
-    private func middle(_ input: MLXArray, _ side: String) -> MLXArray {
-        var x = resnet(input, "\(side).mid_block.resnets.0")
+    private func middle(_ input: MLXArray, _ side: String) throws -> MLXArray {
+        var x = try resnet(input, "\(side).mid_block.resnets.0")
         let p = "\(side).mid_block.attentions.0"
         let (b, h, w, c) = (x.dim(0), x.dim(1), x.dim(2), x.dim(3))
         let g = norm(x, p + ".group_norm").reshaped([b, h * w, c])
@@ -68,30 +70,30 @@ struct VAE {
             queries: head("to_q"), keys: head("to_k"), values: head("to_v"),
             scale: 1 / Float(c).squareRoot(), mask: nil)
         x = x + linear(y.reshaped([b, h * w, c]), "to_out.0").reshaped([b, h, w, c])
-        return resnet(x, "\(side).mid_block.resnets.1")
+        return try resnet(x, "\(side).mid_block.resnets.1")
     }
 
     /// `pixels` in -1...1, (batch, height, width, 3). Returns the latent mean, an eighth the size, 16 channels.
-    func encode(_ pixels: MLXArray) -> MLXArray {
+    func encode(_ pixels: MLXArray) throws -> MLXArray {
         var x = conv(pixels, "encoder.conv_in")
         for i in 0..<4 {
             let p = "encoder.down_blocks.\(i)"
-            for j in 0..<2 { x = resnet(x, "\(p).resnets.\(j)") }
+            for j in 0..<2 { x = try resnet(x, "\(p).resnets.\(j)") }
             if i < 3 {
                 x = padded(x, widths: [0, [0, 1], [0, 1], 0])
                 x = conv(x, "\(p).downsamplers.0.conv", stride: 2, padding: 0)
             }
         }
-        x = middle(x, "encoder")
+        x = try middle(x, "encoder")
         x = conv(silu(norm(x, "encoder.conv_norm_out")), "encoder.conv_out")
         return x.split(parts: 2, axis: -1)[0]
     }
 
-    func decode(_ latent: MLXArray) -> MLXArray {
-        var x = middle(conv(latent, "decoder.conv_in"), "decoder")
+    func decode(_ latent: MLXArray) throws -> MLXArray {
+        var x = try middle(conv(latent, "decoder.conv_in"), "decoder")
         for i in 0..<4 {
             let p = "decoder.up_blocks.\(i)"
-            for j in 0..<3 { x = resnet(x, "\(p).resnets.\(j)") }
+            for j in 0..<3 { x = try resnet(x, "\(p).resnets.\(j)") }
             if i < 3 {
                 x = repeated(repeated(x, count: 2, axis: 1), count: 2, axis: 2)
                 x = conv(x, "\(p).upsamplers.0.conv")

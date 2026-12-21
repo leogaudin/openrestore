@@ -36,7 +36,7 @@ func matchesThePythonRunner() throws {
     let transformer = Transformer(weights: try loadArrays(
         url: weights.appendingPathComponent("transformer-mlx-q4-convrot.safetensors")))
     let pixels = MLXArray(try load("bicubic"), [1, 256, 256, 3]) * 2 - 1
-    let latent = vae.encode(pixels) * Float(0.3611)
+    let latent = try vae.encode(pixels) * Float(0.3611)
     try check("latent", latent.asArray(Float.self), limit: 1e-3)
 
     // Each stage starts from the reference's input, so that one difference doesn't hide the next.
@@ -47,6 +47,6 @@ func matchesThePythonRunner() throws {
     try check("prediction", prediction.asArray(Float.self), limit: 1e-2)
 
     let corrected = (input - t * MLXArray(try load("prediction"), [1, 32, 32, 16])) / Float(0.3611)
-    let decoded = vae.decode(corrected)
+    let decoded = try vae.decode(corrected)
     try check("result", ((clip(decoded, min: -1, max: 1) + 1) * 0.5).asArray(Float.self), limit: 1e-3)
 }
