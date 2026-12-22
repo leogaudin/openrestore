@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 ///                 -debugFolder <folder> -debugRunning YES, or -debugStart YES -debugModel <id> to really run it
 ///                 -debugResume YES to show the folder run left unfinished
 ///                 -debugResult <file> for the restored photo to review, -debugDestination <folder> to show
+///                 -debugNoModels YES to look as on a new Mac
 ///                 -debugFading YES to put faded colours right
 ///                 -debugKey r to press ⌘R
 ///                 -debugMenus <name> to write the menus and the window's place

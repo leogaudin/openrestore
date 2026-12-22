@@ -65,7 +65,15 @@ struct OpenRestoreApp: App {
         session.isPro = !Purchases.startsFree
         return session
     }()
-    @State private var store = ModelStore(folder: models)
+    @State private var store = {
+        #if DEBUG
+        // As on a Mac where the app was never opened.
+        if UserDefaults.standard.bool(forKey: "debugNoModels") {
+            return ModelStore(folder: .temporaryDirectory.appending(path: "No models"))
+        }
+        #endif
+        return ModelStore(folder: models)
+    }()
     @State private var purchases = Purchases()
     @State private var requests = MenuRequests()
     @AppStorage("appearance") private var appearance = Appearance.system

@@ -117,6 +117,35 @@
         }
       }
     },
+    "%@ of %@. You can keep choosing photos and options.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ von %2$@. Du kannst weiter Fotos und Optionen wählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ de %2$@. Puedes seguir eligiendo fotos y opciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sur %2$@. Vous pouvez continuer à choisir photos et options."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ z %2$@. Możesz dalej wybierać zdjęcia i opcje."
+          }
+        }
+      }
+    },
     "%@ restored": {
       "extractionState": "manual",
       "localizations": {
@@ -171,6 +200,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · %2$lld×%3$lld pikseli"
+          }
+        }
+      }
+    },
+    "%@, the AI model that restores photos, runs on this Mac. %@, once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, das KI-Modell für die Restaurierung, läuft auf diesem Mac. %2$@, nur einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, el modelo de IA que restaura las fotos, funciona en este Mac. %2$@, una sola vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, le modèle d'IA qui restaure les photos, fonctionne sur ce Mac. %2$@, une seule fois."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, model AI odnawiający zdjęcia, działa na tym Macu. %2$@, tylko raz."
           }
         }
       }
@@ -1596,6 +1654,35 @@
         }
       }
     },
+    "Downloading %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wird geladen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement de %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pobieranie %@"
+          }
+        }
+      }
+    },
     "Drag on the photo to choose an area": {
       "extractionState": "manual",
       "localizations": {
@@ -1969,35 +2056,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pełny rozmiar"
-          }
-        }
-      }
-    },
-    "Get Model": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modell laden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obtener modelo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obtenir le modèle"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pobierz model"
           }
         }
       }
@@ -2491,6 +2549,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "LUB UPUŚĆ JE W TYM OKNIE"
+          }
+        }
+      }
+    },
+    "One download before you start": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Download, bevor es losgeht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una descarga antes de empezar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un téléchargement avant de commencer"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedno pobranie na początek"
           }
         }
       }
@@ -4811,6 +4898,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wypróbuj inny fragment"
+          }
+        }
+      }
+    },
+    "Try a Small One, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein kleines testen, %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probar uno pequeño, %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essayer un petit modèle, %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wypróbuj mały, %@"
           }
         }
       }

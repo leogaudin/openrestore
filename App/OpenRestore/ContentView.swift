@@ -341,7 +341,7 @@ private struct TopBar: View {
                 Button("Cancel") { store.cancel(session.model) }.buttonStyle(Secondary())
             }
         } else {
-            Button("Get Model") { store.install(session.model) }.buttonStyle(Primary())
+            Button("Download") { store.install(session.model) }.buttonStyle(Primary())
                 .help("Download \(session.model.name), \(session.model.bytes.formatted(.byteCount(style: .file)))")
         }
     }

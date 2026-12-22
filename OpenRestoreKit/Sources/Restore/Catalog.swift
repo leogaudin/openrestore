@@ -101,6 +101,19 @@ extension Model {
                         "d2e06cadb10f1f149b5aa781185b250eb60f0e64327f12efd17886cecc9c2984"),
         ])
 
+    /// The small, fast one.
+    public static let quick = Model(
+        id: "real-esrgan", name: "Real-ESRGAN",
+        detail: String(localized: "Seconds a photo. Best without faces: it can make them waxy."),
+        engine: .realESRGAN(package: "RealESRGAN-x4plus.mlpackage"),
+        files: [
+            fastFile("Data/com.apple.CoreML/model.mlmodel", 671_316,
+                     "f0776c5422ee8ba7dfdc355114b70190d7633277209dc53984df92f569a1d343"),
+            fastFile("Data/com.apple.CoreML/weights/weight.bin", 33_440_896,
+                     "b0771b2a3874414cc1bc409300447a3398f8096fd92515b27f348d1137c6db3e"),
+            fastFile("Manifest.json", 617, "b166ee9c0f8b55429957193d164f89da4d1b6b2aee95a57f39ec0236fb785cd4"),
+        ])
+
     public static let all: [Model] = [
         recommended,
         seedvr2,
@@ -110,15 +123,6 @@ extension Model {
         kandinsky("kandinsky-q3", String(localized: "Kandinsky, smallest"), String(localized: "Stored in even fewer bits: half a gigabyte smaller. Small faces and low-quality photos lose more likeness."), 1_786_010_806,
                   "f43acaf106284cf05952f1e9d1b4916e013081bc8d519d84db205eb43acefe5c",
                   file: "transformer-mlx-q3-convrot.safetensors"),
-        Model(id: "real-esrgan", name: "Real-ESRGAN",
-              detail: String(localized: "Seconds a photo. Best without faces: it can make them waxy."),
-              engine: .realESRGAN(package: "RealESRGAN-x4plus.mlpackage"),
-              files: [
-                  fastFile("Data/com.apple.CoreML/model.mlmodel", 671_316,
-                           "f0776c5422ee8ba7dfdc355114b70190d7633277209dc53984df92f569a1d343"),
-                  fastFile("Data/com.apple.CoreML/weights/weight.bin", 33_440_896,
-                           "b0771b2a3874414cc1bc409300447a3398f8096fd92515b27f348d1137c6db3e"),
-                  fastFile("Manifest.json", 617, "b166ee9c0f8b55429957193d164f89da4d1b6b2aee95a57f39ec0236fb785cd4"),
-              ]),
+        quick,
     ]
 }

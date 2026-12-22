@@ -58,7 +58,8 @@ private struct PrepareView: View {
                 }
             } else {
                 photo
-                if item.isChoosingArea {
+                if !installed { NeedsModel(session: session, store: store) }
+                if item.isChoosingArea, installed {
                     FloatingBar {
                         Text(item.selection == nil ? "Drag on the photo to choose an area" : "Restore only this area to judge the options")
                             .font(.callout)
@@ -89,7 +90,7 @@ private struct PrepareView: View {
                 if case .active = phase { NSCursor.crosshair.set() } else { NSCursor.arrow.set() }
             }
         }
-        .padding(.horizontal, 28).padding(.top, 28).padding(.bottom, item.isChoosingArea ? 92 : 28)
+        .padding(.horizontal, 28).padding(.top, 28).padding(.bottom, item.isChoosingArea || !installed ? 108 : 28)
     }
 
     private func selector(size: CGSize, scale: Double) -> some View {
@@ -107,6 +108,42 @@ private struct PrepareView: View {
             }
         }
         .frame(width: size.width, height: size.height)
+    }
+}
+
+/// What a first restoration needs, in plain words, and how far the download is.
+private struct NeedsModel: View {
+    let session: Session
+    let store: ModelStore
+
+    private var size: String { session.model.bytes.formatted(.byteCount(style: .file)) }
+
+    var body: some View {
+        FloatingBar {
+            if let progress = store.progress[session.model.id] {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Downloading \(session.model.name)").font(.headline)
+                    ProgressView(value: progress).frame(width: 300)
+                    Text("\(progress, format: .percent.precision(.fractionLength(0))) of \(size). You can keep choosing photos and options.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Button("Cancel") { store.cancel(session.model) }.buttonStyle(Secondary())
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("One download before you start").font(.headline)
+                    Text("\(session.model.name), the AI model that restores photos, runs on this Mac. \(size), once.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if session.model.id != Model.quick.id, !store.installed.contains(Model.quick.id) {
+                    Button("Try a Small One, \(Model.quick.bytes.formatted(.byteCount(style: .file)))") {
+                        session.model = Model.quick
+                        store.install(Model.quick)
+                    }
+                    .buttonStyle(Secondary()).help(Model.quick.detail)
+                }
+                Button("Download") { store.install(session.model) }.buttonStyle(Primary())
+            }
+        }
     }
 }
 
