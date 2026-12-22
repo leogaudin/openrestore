@@ -40,7 +40,7 @@ GOOD TO KNOW
 The models redraw detail the photo no longer holds, so a very small face can come out slightly different. They don't remove scratches or dust. A photo can take several minutes, depending on its size and your Mac.
 
 OPEN SOURCE
-OpenRestore is open source (AGPL-3.0).
+OpenRestore is open source (AGPL-3.0): github.com/leogaudin/openrestore
 
 Needs a Mac with Apple silicon. The recommended model is a 2.4 GB download.
 
@@ -80,7 +80,7 @@ BON À SAVOIR
 Les modèles redessinent des détails que la photo ne contient plus : un très petit visage peut donc ressortir légèrement différent. Ils n'effacent ni les rayures ni la poussière. Une photo peut prendre plusieurs minutes, selon sa taille et votre Mac.
 
 LIBRE
-OpenRestore est un logiciel libre (AGPL-3.0).
+OpenRestore est un logiciel libre (AGPL-3.0): github.com/leogaudin/openrestore
 
 Nécessite un Mac avec une puce Apple. Le modèle recommandé pèse 2,4 Go à télécharger.
 
@@ -120,7 +120,7 @@ CONVIENE SABER
 Los modelos redibujan detalles que la foto ya no contiene, así que una cara muy pequeña puede salir algo distinta. No eliminan arañazos ni polvo. Una foto puede tardar varios minutos, según su tamaño y tu Mac.
 
 CÓDIGO ABIERTO
-OpenRestore es de código abierto (AGPL-3.0).
+OpenRestore es de código abierto (AGPL-3.0): github.com/leogaudin/openrestore
 
 Necesita un Mac con chip de Apple. El modelo recomendado es una descarga de 2,4 GB.
 
@@ -160,7 +160,7 @@ GUT ZU WISSEN
 Die Modelle zeichnen Details neu, die das Foto nicht mehr enthält. Ein sehr kleines Gesicht kann deshalb etwas anders aussehen. Kratzer und Staub entfernen sie nicht. Ein Foto kann je nach Größe und Mac mehrere Minuten dauern.
 
 OPEN SOURCE
-OpenRestore ist Open Source (AGPL-3.0).
+OpenRestore ist Open Source (AGPL-3.0): github.com/leogaudin/openrestore
 
 Benötigt einen Mac mit Apple-Chip. Das empfohlene Modell ist ein Download von 2,4 GB.
 
@@ -200,6 +200,6 @@ WARTO WIEDZIEĆ
 Modele rysują na nowo szczegóły, których na zdjęciu już nie ma, więc bardzo mała twarz może wyjść nieco inaczej. Nie usuwają rys ani kurzu. Jedno zdjęcie może zająć kilka minut, zależnie od rozmiaru i Maca.
 
 OPEN SOURCE
-OpenRestore ma otwarty kod źródłowy (AGPL-3.0).
+OpenRestore ma otwarty kod źródłowy (AGPL-3.0): github.com/leogaudin/openrestore
 
 Wymaga Maca z układem Apple. Zalecany model to 2,4 GB do pobrania.

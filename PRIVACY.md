@@ -41,3 +41,8 @@ The app collects no data from anyone, including children.
 If this ever changes, the new policy is published here, with the date above updated, before the app changes.
 
 OpenRestore is open source (AGPL-3.0): everything stated here can be checked in the code.
+
+## Contact
+
+Questions about privacy: [open an issue](https://github.com/leogaudin/openrestore/issues), or use
+[private vulnerability reporting](https://github.com/leogaudin/openrestore/security/advisories/new) for anything sensitive.

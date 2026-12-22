@@ -1,0 +1,15 @@
+# Third-Party Notices
+
+OpenRestore is licensed under AGPL-3.0-only. It relies on third-party components that carry their own licences and
+remain the property of their respective owners.
+
+| Component | Role | Licence | Distribution |
+| --- | --- | --- | --- |
+| [MLX Swift](https://github.com/ml-explore/mlx-swift) | Runs the Kandinsky and SeedVR2 models | MIT | Swift package dependency |
+| [Kandinsky ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0) | Restoration model, as the MLX conversion by [typealias](https://huggingface.co/typealias/Kandinsky-ImageSR-2.0-MLX) | MIT | Downloaded at runtime, not shipped |
+| [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) autoencoder | Used by Kandinsky ImageSR 2.0 | Apache-2.0 | Downloaded at runtime, not shipped |
+| [SeedVR2 7B](https://huggingface.co/ByteDance-Seed/SeedVR2-7B) | Restoration model | Apache-2.0 | Downloaded at runtime, not shipped |
+| [mlx-gen](https://github.com/lpalbou/mlx-gen), from [mflux](https://github.com/filipstrand/mflux) | The Python implementation the SeedVR2 port follows and is checked against | MIT | Not shipped |
+| [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) x4plus | Fast enlargement model | BSD-3-Clause | Downloaded at runtime, not shipped |
+
+The licences of the models are in their repositories on Hugging Face. Nothing in this file is legal advice.

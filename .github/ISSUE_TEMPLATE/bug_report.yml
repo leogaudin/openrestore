@@ -1,0 +1,50 @@
+name: Bug report
+description: Report a problem with OpenRestore
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please don't attach a photo you wouldn't want anyone to see.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Which model?
+      options:
+        - Kandinsky
+        - Kandinsky, compact or smallest
+        - SeedVR2 7B
+        - Real-ESRGAN
+        - Not about a model
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OpenRestore version
+      description: From OpenRestore > About OpenRestore, or the commit if you built it yourself.
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac
+      description: The chip, the memory and the macOS version.
+      placeholder: M1, 8 GB, macOS 15.6
+    validations:
+      required: true

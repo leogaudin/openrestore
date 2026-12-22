@@ -21,6 +21,8 @@ THIRD-PARTY AI AND FACE DATA
 No AI service is used: the models run on the Mac, and photos never leave it. The app asks Apple's Vision framework where faces are, only to suggest an area to try first. That position is kept in memory while the photo is open; nobody is identified, and no face data is stored or sent.
 
 SANDBOX AND PRIVACY
-The app reads and writes only the files and folders the person picks, and connects out only to download a model or for the App Store purchase. No account, no analytics, no tracking.
+The app reads and writes only the files and folders the person picks, and connects out only to download a model or for the App Store purchase. No account, no analytics, no tracking. The privacy policy is at https://github.com/leogaudin/openrestore/blob/main/PRIVACY.md.
+
+Source code: https://github.com/leogaudin/openrestore
 
 ---

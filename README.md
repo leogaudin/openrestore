@@ -6,6 +6,9 @@
 
 ### Restore and enlarge old photos on your Mac. Nothing is uploaded.
 
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL_v3-blue.svg)](LICENSE)
+[![CI](https://github.com/leogaudin/openrestore/actions/workflows/ci.yml/badge.svg)](https://github.com/leogaudin/openrestore/actions/workflows/ci.yml)
+
 </div>
 
 OpenRestore sharpens and enlarges old, small or badly compressed photos up to 4×, with open models that run on your
@@ -51,5 +54,7 @@ photo at a time; Pro, paid once, adds full size and folders.
 
 ## Licence
 
-[AGPL-3.0-only](LICENSE). Contributions also need the [CLA](CLA.md). The models have licences of their own, on their
-pages. [Privacy policy](PRIVACY.md).
+[AGPL-3.0-only](LICENSE). The models have licences of their own: see [NOTICE](NOTICE). The name and icon are not part of the
+licence: see [TRADEMARK.md](TRADEMARK.md).
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Privacy policy](PRIVACY.md)

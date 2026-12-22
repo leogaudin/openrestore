@@ -1,8 +1,13 @@
 .DEFAULT_GOAL := help
-.PHONY: help project test build archive package upload
+.PHONY: help ci listing project test build archive package upload
 
 help:     ## Show the commands
 	@grep -E '^[a-z]+: .*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 10
+
+ci: listing test build ## Everything GitHub checks
+
+listing:  ## Check the App Store listing against Apple's limits
+	@python3 scripts/check_listing.py
 
 project:  ## Generate the Xcode project (needs XcodeGen)
 	@cd App && xcodegen generate --quiet
@@ -12,7 +17,7 @@ test:     ## Run the package's tests
 
 build: project ## Build the app from source, with everything unlocked
 	@cd App && xcodebuild build -project OpenRestore.xcodeproj -scheme OpenRestore -configuration Release \
-	 -destination 'generic/platform=macOS' -derivedDataPath Build/DerivedData -quiet
+	 -destination 'generic/platform=macOS' -derivedDataPath Build/DerivedData CODE_SIGNING_ALLOWED=NO -quiet
 
 # The build number must rise with every upload to App Store Connect: the date and time do.
 BUILD ?= $(shell date +%y%m%d%H%M)
