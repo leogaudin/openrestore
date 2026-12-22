@@ -29,7 +29,8 @@ public final class FolderRun {
         public var type: String?
         public var quality: Double
         public var keepsMetadata: Bool
-        public var sixteenBit: Bool?
+        /// More than 8 bits a colour, where the format can; nil follows each original.
+        public var deepColour: Bool?
     }
 
     private struct Saved: Codable {
@@ -113,15 +114,14 @@ public final class FolderRun {
 
     /// About how many seconds the planned photos will take with this model.
     public func estimatedSeconds(model: Model) -> Double {
-        let learned = UserDefaults.standard.double(forKey: "secondsPerTile." + model.id)
         let tiles = plan?.photos.reduce(0) { $0 + model.tileCount(width: $1.width, height: $1.height) } ?? 0
-        return Double(tiles) * (learned > 0 ? learned : model.secondsPerTile)
+        return Double(tiles) * Speed.secondsPerTile(model)
     }
 
     public func start(_ settings: Settings) async {
         guard !isRunning, let plan else { return }
         // The results at their largest, uncompressed: compressed formats come out well under this.
-        let depth: Int64 = settings.sixteenBit == true ? 6 : 3
+        let depth: Int64 = settings.deepColour == true ? 6 : 3
         let bytes = plan.photos.reduce(Int64(0)) { total, photo in
             let size = settings.size.pixels(width: photo.width, height: photo.height, isPro: true)
             return total + Int64(size.width) * Int64(size.height) * depth
@@ -263,12 +263,16 @@ public final class FolderRun {
                                             progress: @escaping @Sendable (Int, Int) -> Void) async throws {
         let photo = try Photo(contentsOf: job.source)
         let target = settings.size.pixels(width: photo.image.width, height: photo.image.height, isPro: true)
+        // A clock that stops while the Mac sleeps.
+        let clock = SuspendingClock(), start = clock.now
         let result = try await engine.upscale(photo.image, model: model, creativity: settings.creativity,
                                               progress: progress, refining: { _ in })
+        Speed.learn(model, tiles: model.tileCount(width: photo.image.width, height: photo.image.height),
+                    took: clock.now - start)
         let type = settings.type.flatMap { UTType($0) } ?? photo.outputType
         try photo.write(result.resized(width: target.width, height: target.height), to: job.destination,
                         options: ExportOptions(type: type, quality: settings.quality,
-                                               keepsMetadata: settings.keepsMetadata, sixteenBit: settings.sixteenBit))
+                                               keepsMetadata: settings.keepsMetadata, deepColour: settings.deepColour))
     }
 }
 

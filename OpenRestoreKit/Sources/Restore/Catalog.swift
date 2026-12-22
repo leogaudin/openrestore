@@ -40,8 +40,15 @@ public struct Model: Sendable, Identifiable, Equatable {
         }
     }
 
-    /// Variants kept out of the way: smaller downloads that give up a little, not yet checked by eye.
+    /// Variants kept out of the way: smaller downloads that give up some likeness.
     public var isExperimental: Bool { id == "kandinsky-q3q4" || id == "kandinsky-q3" }
+
+    /// What to know about running it on a Mac with this much memory; nil when there is nothing to say.
+    public func memoryAdvice(memory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> String? {
+        guard case .seedvr2 = engine, memory < 16 << 30 else { return nil }
+        let size = Int64(memory).formatted(.byteCount(style: .memory))
+        return "This Mac has \(size) of memory. It works, but slowly, and other apps may slow down too. 16 GB is better."
+    }
 
     /// Whether the Creativity setting applies.
     public var hasCreativity: Bool { if case .kandinsky = engine { true } else { false } }
@@ -97,10 +104,10 @@ extension Model {
     public static let all: [Model] = [
         recommended,
         seedvr2,
-        kandinsky("kandinsky-q3q4", "Kandinsky, compact", "Stored in fewer bits: a third of a gigabyte smaller. On our tests it was as faithful as the standard one.", 1_949_850_960,
+        kandinsky("kandinsky-q3q4", "Kandinsky, compact", "Stored in fewer bits: a third of a gigabyte smaller. Portraits come out the same; small faces in a group can change, with glasses that weren't there.", 1_949_850_960,
                   "0803a050f71f5aec79e612b2805ecb61248e5ad4a33ed3b931be013215dba046",
                   file: "transformer-mlx-q3q4-mixed-convrot.safetensors"),
-        kandinsky("kandinsky-q3", "Kandinsky, smallest", "Stored in even fewer bits: half a gigabyte smaller. It can lose a little likeness on low-quality photos.", 1_786_010_806,
+        kandinsky("kandinsky-q3", "Kandinsky, smallest", "Stored in even fewer bits: half a gigabyte smaller. Small faces and low-quality photos lose more likeness.", 1_786_010_806,
                   "f43acaf106284cf05952f1e9d1b4916e013081bc8d519d84db205eb43acefe5c",
                   file: "transformer-mlx-q3-convrot.safetensors"),
         Model(id: "real-esrgan", name: "Real-ESRGAN",

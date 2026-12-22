@@ -9,10 +9,13 @@ import UniformTypeIdentifiers
 public final class Item: Identifiable {
     public nonisolated let id = UUID()
     public nonisolated let url: URL
-    let photo: Photo
+    /// The original in pixels. Only what is shown stays in memory: the model's copy is read again when needed.
+    let width, height: Int
     public let before: CGImage
     public fileprivate(set) var after: CGImage?
     fileprivate var result: RGBImage?
+    /// The model's own result, kept when the free version's limit made it smaller, so Pro needs no second restore.
+    fileprivate var full: (image: RGBImage, size: OutputSize)?
     /// Between 0 and 1 while this photo is being worked on.
     public fileprivate(set) var progress: Double?
     public enum Activity: Sendable { case restoring, previewing }
@@ -35,7 +38,7 @@ public final class Item: Identifiable {
     public var isAdjusting = false
 
     public var name: String { url.lastPathComponent }
-    public var size: String { "\(photo.image.width)×\(photo.image.height)" }
+    public var size: String { "\(width)×\(height)" }
     /// True between asking to stop and the work coming to a halt.
     public fileprivate(set) var isStopping = false
     /// True while the model is redoing a part that came out with a grid in it.
@@ -44,7 +47,7 @@ public final class Item: Identifiable {
     /// The rectangle between two points (pixels of the original), kept inside the photo and at least 48 pixels
     /// each way: the smallest area a model can make something of.
     public func area(from a: CGPoint, to b: CGPoint) -> CGRect {
-        let (w, h) = (photo.image.width, photo.image.height)
+        let (w, h) = (width, height)
         let minimum = min(48, w, h)
         var left = Int(min(a.x, b.x)), right = Int(max(a.x, b.x))
         var top = Int(min(a.y, b.y)), bottom = Int(max(a.y, b.y))
@@ -57,10 +60,22 @@ public final class Item: Identifiable {
 
     fileprivate init(url: URL) throws {
         self.url = url
-        photo = try Photo(contentsOf: url)
-        before = try photo.makeCGImage(photo.image)
+        let photo = try Photo(contentsOf: url)
         let image = photo.image
+        (width, height) = (image.width, image.height)
+        originalType = photo.outputType
+        before = try photo.makeCGImage(image, deep: false)
         face = try photo.faces().first.map { Item.area(around: $0, in: image) }
+    }
+
+    /// The photo read again from its file, which must still be the one that was opened.
+    fileprivate func load() async throws -> Photo {
+        let (url, width, height) = (url, width, height)
+        return try await Task.detached {
+            let photo = try Photo(contentsOf: url)
+            guard photo.image.width == width, photo.image.height == height else { throw PhotoError.unreadable }
+            return photo
+        }.value
     }
 
     /// A square with room around a face, kept inside the image.
@@ -72,11 +87,11 @@ public final class Item: Identifiable {
     }
 
     /// The format the original is written back as.
-    public var originalType: UTType { photo.outputType }
+    public let originalType: UTType
 
     /// The name offered when exporting: the original's, marked as restored, in the format chosen.
     public func exportName(as type: UTType? = nil) -> String {
-        let ext = ExportOptions.fileExtension(for: type ?? photo.outputType, original: url)
+        let ext = ExportOptions.fileExtension(for: type ?? originalType, original: url)
         return url.deletingPathExtension().lastPathComponent + " restored." + ext
     }
 
@@ -94,6 +109,8 @@ public final class Session {
     public var isViewingFolder = false
     public var model = Model.recommended
     public var size = OutputSize.times(4)
+    /// The free version restores one photo at a time, up to `OutputSize.freeLongestSide`. Pro adds full size and folders.
+    public var isPro = true { didSet { if isPro && !oldValue { enlargeLimited() } } }
     /// 0 stays closest to the original; 8 adds the most.
     public var creativity = 0
     /// How restored photos are written. The format follows each original until one is chosen.
@@ -101,7 +118,7 @@ public final class Session {
     public var exportQuality = 0.95
     public var keepsMetadata = true
     /// nil follows the original.
-    public var exportSixteenBit: Bool?
+    public var exportDeepColour: Bool?
     public var message: String?
     public var isWorking: Bool { task != nil || folderRun.isRunning }
     /// A whole folder, restored on its own screen.
@@ -110,16 +127,20 @@ public final class Session {
 
     /// The size the selected photo would come out at.
     public var resultSize: (width: Int, height: Int)? {
-        selected.map { size.pixels(width: $0.photo.image.width, height: $0.photo.image.height, isPro: true) }
+        selected.map { size.pixels(width: $0.width, height: $0.height, isPro: isPro) }
+    }
+
+    /// True when the size asked for is more than the free version writes, for the selected photo.
+    public var isSizeLimited: Bool {
+        guard !isPro, let item = selected else { return false }
+        return size.pixels(width: item.width, height: item.height, isPro: true).width
+            > size.pixels(width: item.width, height: item.height, isPro: false).width
     }
 
     /// About how many seconds restoring the selected photo with the chosen model will take.
     public var estimatedSeconds: Double? {
         guard let item = selected else { return nil }
-        let image = item.photo.image
-        let tiles = model.tileCount(width: image.width, height: image.height)
-        let learned = UserDefaults.standard.double(forKey: "secondsPerTile." + model.id)
-        return Double(tiles) * (learned > 0 ? learned : model.secondsPerTile)
+        return Double(model.tileCount(width: item.width, height: item.height)) * Speed.secondsPerTile(model)
     }
 
     private let engine: any Upscaling
@@ -134,7 +155,7 @@ public final class Session {
     /// The options as they stand, for every photo of a folder.
     public var folderSettings: FolderRun.Settings {
         FolderRun.Settings(model: model.id, creativity: creativity, size: size, type: exportType?.identifier,
-                           quality: exportQuality, keepsMetadata: keepsMetadata, sixteenBit: exportSixteenBit)
+                           quality: exportQuality, keepsMetadata: keepsMetadata, deepColour: exportDeepColour)
     }
 
     public func add(_ urls: [URL]) {
@@ -153,13 +174,16 @@ public final class Session {
 
     public func restoreSelected() {
         guard !isWorking, let item = selected else { return }
-        let (model, creativity, image) = (model, creativity, item.photo.image)
-        let target = size.pixels(width: image.width, height: image.height, isPro: true)
+        let (model, creativity, size) = (model, creativity, size)
+        let isLimited = isSizeLimited
+        let target = size.pixels(width: item.width, height: item.height, isPro: isPro)
         begin(item, .restoring)
         task = Task {
             defer { end(item) }
             do {
-                let result = try await engine.upscale(image, model: model, creativity: creativity) { done, total in
+                let photo = try await item.load()
+                let clock = SuspendingClock(), start = clock.now
+                let result = try await engine.upscale(photo.image, model: model, creativity: creativity) { done, total in
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
@@ -169,15 +193,11 @@ public final class Session {
                 // The models work at 4×; bring that to the size asked for.
                 let sized = result.resized(width: target.width, height: target.height)
                 item.result = sized
-                item.after = try item.photo.makeCGImage(sized)
+                item.after = try photo.makeCGImage(sized)
+                item.full = isLimited ? (result, size) : nil
                 item.restoredWith = model.name
                 // What this Mac really takes, for the next estimate.
-                if let started = item.startedAt {
-                    let key = "secondsPerTile." + model.id
-                    let tiles = Double(model.tileCount(width: image.width, height: image.height))
-                    let seen = Date.now.timeIntervalSince(started) / tiles, before = UserDefaults.standard.double(forKey: key)
-                    UserDefaults.standard.set(before > 0 ? (before + seen) / 2 : seen, forKey: key)
-                }
+                Speed.learn(model, tiles: model.tileCount(width: item.width, height: item.height), took: clock.now - start)
                 item.isAdjusting = false
             } catch is CancellationError {
             } catch {
@@ -196,24 +216,39 @@ public final class Session {
     public func preview(area: CGRect) {
         guard !isWorking, let item = selected else { return }
         let (model, creativity) = (model, creativity)
-        let crop = item.photo.image.cropped(to: area)
         begin(item, .previewing)
         item.previewArea = area
         task = Task {
             defer { end(item) }
             do {
-                let result = try await engine.upscale(crop, model: model, creativity: creativity) { done, total in
+                let photo = try await item.load()
+                let result = try await engine.upscale(photo.image.cropped(to: area), model: model, creativity: creativity) { done, total in
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
                 } refining: { redoing in
                     Task { @MainActor in item.isRefining = redoing && item.activity != nil }
                 }
-                item.preview = try item.photo.makeCGImage(result)
+                item.preview = try photo.makeCGImage(result)
                 item.showsPreview = true
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription
+            }
+        }
+    }
+
+    /// Pro was just bought: what the free version made smaller comes out at the size asked for.
+    private func enlargeLimited() {
+        let limited = items.filter { $0.full != nil }
+        guard !limited.isEmpty else { return }
+        Task {
+            for item in limited {
+                guard let full = item.full, let photo = try? await item.load() else { continue }
+                let target = full.size.pixels(width: item.width, height: item.height, isPro: true)
+                let sized = await Task.detached { full.image.resized(width: target.width, height: target.height) }.value
+                guard item.full != nil, let after = try? photo.makeCGImage(sized) else { continue }
+                (item.result, item.after, item.full) = (sized, after, nil)
             }
         }
     }
@@ -267,8 +302,8 @@ public final class Session {
             }
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             let type = exportType ?? item.originalType
-            try item.photo.write(result, to: url, options: ExportOptions(type: type, quality: exportQuality,
-                                                                         keepsMetadata: keepsMetadata, sixteenBit: exportSixteenBit))
+            try Photo(contentsOf: item.url).write(result, to: url, options: ExportOptions(type: type, quality: exportQuality,
+                                                                         keepsMetadata: keepsMetadata, deepColour: exportDeepColour))
         } catch {
             message = "Couldn't export \(item.name)."
         }
@@ -282,7 +317,8 @@ extension Session {
 
     public func debugShow(_ stage: DebugStage) {
         guard let item = selected else { return }
-        let image = item.photo.image
+        guard let photo = try? Photo(contentsOf: item.url) else { return }
+        let image = photo.image
         let big = image.resized(width: image.width * 2, height: image.height * 2)
         switch stage {
         case .prepare: break
@@ -294,7 +330,7 @@ extension Session {
             let area = item.area(from: CGPoint(x: Double(image.width) * 0.3, y: Double(image.height) * 0.2),
                                  to: CGPoint(x: Double(image.width) * 0.7, y: Double(image.height) * 0.5))
             item.previewArea = area
-            item.preview = try? item.photo.makeCGImage(image.cropped(to: area).resized(width: Int(area.width) * 2, height: Int(area.height) * 2))
+            item.preview = try? photo.makeCGImage(image.cropped(to: area).resized(width: Int(area.width) * 2, height: Int(area.height) * 2))
             item.showsPreview = true
         case .working:
             item.activity = .restoring
@@ -302,7 +338,7 @@ extension Session {
             item.startedAt = Date().addingTimeInterval(-95)
         case .review:
             item.result = big
-            item.after = try? item.photo.makeCGImage(big)
+            item.after = try? photo.makeCGImage(big)
             item.restoredWith = model.name
         }
     }

@@ -9,18 +9,19 @@ public struct ExportOptions: Equatable, Sendable {
     public var quality = 0.95
     /// Keeps the original's date, camera, place and the like.
     public var keepsMetadata = true
-    /// 16 bits a colour (true) or 8 (false), where the format can hold 16; nil follows the original.
-    public var sixteenBit: Bool?
+    /// More than 8 bits a colour (true) or 8 (false), where the format can hold more; nil follows the original.
+    public var deepColour: Bool?
 
-    public init(type: UTType, quality: Double = 0.95, keepsMetadata: Bool = true, sixteenBit: Bool? = nil) {
+    public init(type: UTType, quality: Double = 0.95, keepsMetadata: Bool = true, deepColour: Bool? = nil) {
         self.type = type
         self.quality = quality
         self.keepsMetadata = keepsMetadata
-        self.sixteenBit = sixteenBit
+        self.deepColour = deepColour
     }
 
-    /// PNG and TIFF can hold 16 bits a colour: finer gradients, much bigger files.
-    public var supportsSixteenBit: Bool { type == .png || type == .tiff }
+    /// The most bits a colour the format can hold here: macOS writes HEIC with 10 at most.
+    public var deepestBits: Int { type == .png || type == .tiff ? 16 : type == .heic ? 10 : 8 }
+    public var supportsDeepColour: Bool { deepestBits > 8 }
 
     public var isLossy: Bool { type == .jpeg || type == .heic }
 

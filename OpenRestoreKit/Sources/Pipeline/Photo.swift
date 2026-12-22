@@ -3,10 +3,18 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-public enum PhotoError: Error, Equatable {
+public enum PhotoError: Error, Equatable, LocalizedError {
     case unreadable
     case unwritable
     case alreadyExists
+
+    public var errorDescription: String? {
+        switch self {
+        case .unreadable: "The photo couldn't be read. It may have been moved or changed."
+        case .unwritable: "The photo couldn't be written."
+        case .alreadyExists: "A file with that name is already there."
+        }
+    }
 }
 
 /// A photo read from disk: its pixels for the model, and everything the model must not see,
@@ -79,7 +87,7 @@ public struct Photo: @unchecked Sendable {
 
         guard let destination = CGImageDestinationCreateWithURL(partial as CFURL, options.type.identifier as CFString, 1, nil)
         else { throw PhotoError.unwritable }
-        let cgImage = try makeCGImage(result, deep: options.supportsSixteenBit ? options.sixteenBit : nil)
+        let cgImage = try makeCGImage(result, deep: options.supportsDeepColour ? options.deepColour : nil)
         let properties = [kCGImageDestinationLossyCompressionQuality: options.quality] as CFDictionary
         if options.keepsMetadata, let metadata, let copy = CGImageMetadataCreateMutableCopy(metadata) {
             // The pixels are already upright, and their size has changed.

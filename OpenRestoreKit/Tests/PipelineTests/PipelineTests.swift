@@ -100,6 +100,15 @@ private func doubled(_ image: RGBImage) -> RGBImage {
         #expect(abs(result[5, 5, 0] - photo.image[5, 5, 0]) < 0.002)
     }
 
+    @Test func writesHEICWithTenBits() throws {
+        let dir = try folder()
+        let input = dir.appendingPathComponent("in.png"), output = dir.appendingPathComponent("out.heic")
+        try sample(input, type: .png)
+        let photo = try Photo(contentsOf: input)
+        try photo.write(photo.image, to: output, options: ExportOptions(type: .heic, deepColour: true))
+        #expect(try read(output).image.bitsPerComponent == 10)
+    }
+
     @Test func neverReplacesAFile() throws {
         let input = try folder().appendingPathComponent("in.png")
         try sample(input, type: .png)

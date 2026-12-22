@@ -165,12 +165,54 @@ private struct Failing: Upscaling {
         session.export(item, to: output)
         let source = try #require(CGImageSourceCreateWithURL(output as CFURL, nil))
         #expect(CGImageSourceGetType(source) as String? == UTType.tiff.identifier)
-        session.exportSixteenBit = true
+        session.exportDeepColour = true
         let deep = folder.appendingPathComponent("deep.tiff")
         session.export(item, to: deep)
         let deepSource = try #require(CGImageSourceCreateWithURL(deep as CFURL, nil))
         #expect(try #require(CGImageSourceCreateImageAtIndex(deepSource, 0, nil)).bitsPerComponent == 16)
         #expect(!ExportOptions.formats.isEmpty && ExportOptions(type: .jpeg).isLossy && !ExportOptions(type: .png).isLossy)
+    }
+
+    @Test func freeStopsAtItsLimitAndProLiftsItWithoutRestoringAgain() async throws {
+        let wide = folder.appendingPathComponent("wide.png")
+        let context = CGContext(data: nil, width: 1000, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        let destination = CGImageDestinationCreateWithURL(wide as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        #expect(CGImageDestinationFinalize(destination))
+
+        let session = Session(engine: Doubler())
+        session.isPro = false
+        session.size = .times(2)
+        session.add([wide])
+        #expect(session.isSizeLimited && session.resultSize?.width == 1600)
+        session.restoreSelected()
+        await session.finish()
+        let item = try #require(session.selected)
+        #expect(item.after?.width == 1600)
+
+        session.isPro = true
+        for _ in 0..<200 where item.after?.width != 2000 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(item.after?.width == 2000 && !session.isSizeLimited)
+        session.export(item, to: folder.appendingPathComponent("big.png"))
+        #expect(try Photo(contentsOf: folder.appendingPathComponent("big.png")).image.width == 2000)
+    }
+
+    @Test func saysSoWhenAPhotoIsGoneByTheTimeItIsRestored() async throws {
+        let session = Session(engine: Doubler())
+        let photo = try picture(in: folder)
+        session.add([photo])
+        try FileManager.default.removeItem(at: photo)
+        session.restoreSelected()
+        await session.finish()
+        #expect(session.message?.hasPrefix("The photo couldn't be read") == true && !session.isWorking)
+    }
+
+    @Test func advisesMoreMemoryOnlyWhereItHelps() {
+        #expect(Model.seedvr2.memoryAdvice(memory: 8 << 30) != nil)
+        #expect(Model.seedvr2.memoryAdvice(memory: 16 << 30) == nil)
+        #expect(Model.recommended.memoryAdvice(memory: 8 << 30) == nil)
     }
 
     @Test func neverExportsOverTheOriginal() async throws {
