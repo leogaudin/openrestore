@@ -51,3 +51,10 @@ func matchesThePythonRunner() throws {
     let decoded = try vae.decode(corrected)
     try check("result", ((clip(decoded, min: -1, max: 1) + 1) * 0.5).asArray(Float.self), limit: 1e-3)
 }
+
+@Test(arguments: [0.4, 1, 1.7, 2, 3, 4])
+func everyCreativityIsAStepTheWeightsHold(factor: Double) {
+    let steps = KandinskyUpscaler.timesteps(enlargedBy: factor)
+    #expect(steps.count == 9 && steps == steps.sorted() && steps[0] >= 0.07)
+    #expect(steps.allSatisfy(Transformer.bakedTimesteps.contains))
+}

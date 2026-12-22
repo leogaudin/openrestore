@@ -6,13 +6,13 @@ import Pipeline
 public final class KandinskyUpscaler {
     /// Tiles of the finished picture.
     public static let tiler = Tiler(tileSize: 1024, scale: 1)
-    /// The flow timesteps for Creativity 0 (closest to the original) to 8, as the authors set them for each scale:
-    /// the less a photo is enlarged, the less there is to redraw.
+    /// The flow timesteps for Creativity 0 (closest to the original) to 8, as the authors set them for 2× and 4×: the
+    /// less a photo is enlarged, the less there is to redraw. Theirs for 1× start so low that a damaged photo comes
+    /// back as it was, so a photo kept at its size takes those for 2×.
     static func timesteps(enlargedBy factor: Double) -> [Float] {
         // A little over is rounding, not a larger scale.
-        if factor < 1.05 { return [0.005, 0.015, 0.025, 0.035, 0.05, 0.07, 0.086, 0.10, 0.118] }
-        if factor < 2.05 { return [0.07, 0.086, 0.118, 0.134, 0.15, 0.18, 0.21, 0.27, 0.30] }
-        return [0.17, 0.1885, 0.207, 0.2255, 0.244, 0.278, 0.312, 0.346, 0.38]
+        factor < 2.05 ? [0.07, 0.086, 0.118, 0.134, 0.15, 0.18, 0.21, 0.27, 0.30]
+            : [0.17, 0.1885, 0.207, 0.2255, 0.244, 0.278, 0.312, 0.346, 0.38]
     }
     /// The autoencoder's latent scale.
     private static let latentScale: Float = 0.3611
