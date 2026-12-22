@@ -1,12 +1,41 @@
 import Restore
 import SwiftUI
 
+/// Asks before a quit throws work away. Closing the window doesn't: a restoration goes on behind it.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var session: Session?
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        session?.isWorking != true
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let session, session.isWorking else { return .terminateNow }
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "debugSnapshot") != nil { return .terminateNow }
+        #endif
+        let alert = NSAlert()
+        alert.messageText = "Quit while restoring?"
+        alert.informativeText = session.folderRun.isRunning
+            ? "Restoring stops when OpenRestore quits. Finished photos are saved, and you can resume the rest next time you open the app."
+            : "Restoring stops when OpenRestore quits, and this photo would have to start again."
+        alert.addButton(withTitle: "Keep Restoring")
+        alert.addButton(withTitle: "Quit")
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
+    }
+}
+
 @main
 struct OpenRestoreApp: App {
     private static let models = URL.applicationSupportDirectory.appending(path: "Models", directoryHint: .isDirectory)
 
-    @State private var session = Session(engine: Engine(modelsFolder: models),
-                                         stateFolder: models.deletingLastPathComponent().appending(path: "Folder run"))
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    @State private var session = {
+        let session = Session(engine: Engine(modelsFolder: models),
+                              stateFolder: models.deletingLastPathComponent().appending(path: "Folder run"))
+        session.isPro = !Purchases.startsFree
+        return session
+    }()
     @State private var store = ModelStore(folder: models)
     @State private var purchases = Purchases()
     @AppStorage("appearance") private var appearance = Appearance.system
@@ -29,7 +58,7 @@ struct OpenRestoreApp: App {
                 .preferredColorScheme(appearance.scheme)
                 .onOpenURL { session.add([$0]) }
                 .onAppear {
-                    if Purchases.startsFree { session.isPro = false }
+                    delegate.session = session
                     fillScreen()
                 }
         }

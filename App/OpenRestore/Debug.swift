@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 ///                 -debugResult <file> for the restored photo to review, -debugDestination <folder> to show
 ///                 -debugActive YES to bring the window forward for the picture
 ///                 -debugSnapshot <name> -debugSize 1280x800 -debugZoom 3 -debugModel <id>
-///                 -debugFree YES to start without Pro, -debugOffer YES for its screen -appearance dark|light
+///                 -debugFree YES to start without Pro, -debugOffer YES for its screen, -debugPurchase buying|unlocked -appearance dark|light
 ///
 /// The app is sandboxed, so the photo and the picture both live in its own temporary folder
 /// (`~/Library/Containers/<id>/Data/tmp`). Debug builds only.
@@ -37,6 +37,7 @@ enum Debug {
         }
         if let type = defaults.string(forKey: "debugFormat") { session.exportType = UTType(type) }
         if defaults.bool(forKey: "debugOffer") { purchases.isOffering = true }
+        if let step = defaults.string(forKey: "debugPurchase") { purchases.debugShow(step) }
         if let folder = defaults.string(forKey: "debugFolder") {
             session.folderRun.choose(URL(fileURLWithPath: folder))
             session.isViewingFolder = true

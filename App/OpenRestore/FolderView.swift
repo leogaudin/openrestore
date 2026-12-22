@@ -59,7 +59,7 @@ struct FolderView: View {
         if run.plan != nil {
             return "\(session.model.name) · \(Inspector.duration(run.estimatedSeconds(model: session.model))) in all"
         }
-        if run.isRunning { return "The Mac stays awake until it's done. You can quit and carry on later." }
+        if run.isRunning { return "Keep OpenRestore open: the Mac stays awake until it's done." }
         return [run.modelName, "\(run.done) of \(run.jobs.count) done"].compactMap { $0 }.joined(separator: " · ")
     }
 
