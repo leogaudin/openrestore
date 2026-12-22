@@ -2379,6 +2379,35 @@
         }
       }
     },
+    "OpenRestore on GitHub": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRestore auf GitHub"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRestore en GitHub"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRestore sur GitHub"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRestore na GitHubie"
+          }
+        }
+      }
+    },
     "Original": {
       "extractionState": "manual",
       "localizations": {
@@ -2839,6 +2868,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usuń z listy"
+          }
+        }
+      }
+    },
+    "Report a Problem": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem melden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informar de un problema"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaler un problème"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zgłoś problem"
           }
         }
       }
@@ -3767,6 +3825,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mniejsze wersje Kandinsky"
+          }
+        }
+      }
+    },
+    "Smaller than the original: results stop at 7680 pixels on the long side.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleiner als das Original: Ergebnisse enden bei 7680 Pixeln an der langen Seite."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menor que el original: los resultados llegan a 7680 píxeles en el lado largo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus petit que l'original : les résultats s'arrêtent à 7680 pixels sur le grand côté."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mniejsze niż oryginał: wyniki kończą się na 7680 pikselach na dłuższym boku."
           }
         }
       }

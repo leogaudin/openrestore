@@ -100,6 +100,31 @@ private func doubled(_ image: RGBImage) -> RGBImage {
         #expect(abs(result[5, 5, 0] - photo.image[5, 5, 0]) < 0.002)
     }
 
+    @Test func readsAHugeScanNoLargerThanAResult() throws {
+        let dir = try folder()
+        let input = dir.appendingPathComponent("huge.png")
+        let context = CGContext(data: nil, width: 9600, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 9600, height: 40))
+        let destination = CGImageDestinationCreateWithURL(input as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        #expect(CGImageDestinationFinalize(destination))
+        let photo = try Photo(contentsOf: input)
+        #expect(photo.fileSize == PixelSize(width: 9600, height: 40))
+        #expect(photo.image.width == 7680 && photo.image.height == 32)
+        #expect(photo.image[4000, 16, 0] > 0.98 && photo.image[4000, 16, 1] < 0.02)
+    }
+
+    @Test(arguments: ["empty.jpg", "text.jpg", "cut.jpg"])
+    func aBrokenFileIsRefusedNotACrash(name: String) throws {
+        let url = try folder().appendingPathComponent(name)
+        let portrait = try Data(contentsOf: Bundle.module.url(forResource: "Fixtures/portrait", withExtension: "jpg")!)
+        try (name == "empty.jpg" ? Data() : name == "text.jpg" ? Data("not a photo".utf8) : portrait.prefix(200)).write(to: url)
+        #expect(throws: PhotoError.unreadable) { try Photo(contentsOf: url) }
+    }
+
     @Test func writesHEICWithTenBits() throws {
         let dir = try folder()
         let input = dir.appendingPathComponent("in.png"), output = dir.appendingPathComponent("out.heic")

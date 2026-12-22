@@ -67,6 +67,9 @@ struct Inspector: View {
             if !isFolder, let size = session.resultSize {
                 Row("Output size", "\(size.width)×\(size.height)")
             }
+            if session.isSmallerThanOriginal, !isFolder {
+                Note("Smaller than the original: results stop at 7680 pixels on the long side.")
+            }
             if !isFolder, session.isSizeLimited {
                 Note("The free version stops at 1600 pixels on the long side.")
                 Button("Get Full Size", action: offerPro).buttonStyle(Secondary())

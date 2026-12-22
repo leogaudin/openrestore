@@ -20,7 +20,10 @@ public enum PhotoError: Error, Equatable, LocalizedError {
 /// A photo read from disk: its pixels for the model, and everything the model must not see,
 /// kept aside to be written back.
 public struct Photo: @unchecked Sendable {
+    /// No larger than the largest result: a bigger scan is read smaller, as its extra pixels could not be kept.
     public let image: RGBImage
+    /// The file's own size, upright.
+    public let fileSize: PixelSize
     /// The space the pixels are in: the file's own if it is RGB, so wide gamuts aren't clipped.
     let workingSpace: CGColorSpace
     /// The space to write in. Grayscale files stay grayscale.
@@ -45,6 +48,8 @@ public struct Photo: @unchecked Sendable {
         isDeep = cgImage.bitsPerComponent > 8
         metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil)
         image = try Self.pixels(of: cgImage, in: workingSpace).oriented(orientation)
+        let turned = orientation >= 5
+        fileSize = PixelSize(width: turned ? cgImage.height : cgImage.width, height: turned ? cgImage.width : cgImage.height)
     }
 
     private static let floatLayout = CGImageAlphaInfo.noneSkipLast.rawValue
@@ -52,13 +57,16 @@ public struct Photo: @unchecked Sendable {
 
     /// Transparent areas are laid over white.
     private static func pixels(of cgImage: CGImage, in space: CGColorSpace) throws -> RGBImage {
-        let width = cgImage.width, height = cgImage.height
+        let shrink = min(1, Double(OutputSize.longestSide) / Double(max(cgImage.width, cgImage.height)))
+        let width = max(1, Int((Double(cgImage.width) * shrink).rounded()))
+        let height = max(1, Int((Double(cgImage.height) * shrink).rounded()))
         var rgba = [Float](repeating: 1, count: width * height * 4)
         try rgba.withUnsafeMutableBytes { buffer in
             guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
                                           bitsPerComponent: 32, bytesPerRow: width * 16, space: space,
                                           bitmapInfo: floatLayout)
             else { throw PhotoError.unreadable }
+            context.interpolationQuality = .high
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
         var image = RGBImage(width: width, height: height)

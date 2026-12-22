@@ -10,6 +10,8 @@ import UniformTypeIdentifiers
 ///                 -debugFolder <folder> -debugRunning YES, or -debugStart YES -debugModel <id> to really run it
 ///                 -debugResume YES to show the folder run left unfinished
 ///                 -debugResult <file> for the restored photo to review, -debugDestination <folder> to show
+///                 -debugKey r to press ⌘R
+///                 -debugMenus <name> to write the menus and the window's place
 ///                 -debugActive YES to bring the window forward for the picture
 ///                 -debugSnapshot <name> -debugSize 1280x800 -debugZoom 3 -debugModel <id>
 ///                 -debugFree YES to start without Pro, -debugOffer YES for its screen, -debugPurchase buying|unlocked -appearance dark|light
@@ -53,11 +55,37 @@ enum Debug {
             try? await Task.sleep(for: .milliseconds(300))
             zoom.set(level)
         }
-        guard let name = defaults.string(forKey: "debugSnapshot") else { return }
         if defaults.bool(forKey: "debugActive") { NSApp.activate(ignoringOtherApps: true) }
+        try? await Task.sleep(for: .milliseconds(900))
+        if let key = defaults.string(forKey: "debugKey"), let window = NSApp.keyWindow,
+           let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                        windowNumber: window.windowNumber, context: nil, characters: key,
+                                        charactersIgnoringModifiers: key, isARepeat: false,
+                                        keyCode: ["o": 31, "r": 15, "e": 14][key] ?? 0) {
+            NSApp.sendEvent(event)
+            try? await Task.sleep(for: .milliseconds(900))
+        }
+        if let name = defaults.string(forKey: "debugMenus") {
+            describe(to: name, extra: "working \(session.isWorking), sheets \(NSApp.windows.filter { $0.isVisible }.count)")
+        }
+        guard let name = defaults.string(forKey: "debugSnapshot") else { return }
         try? await Task.sleep(for: .milliseconds(1800))
         snapshot(to: name)
         NSApp.terminate(nil)
+    }
+
+    /// Writes what the File menu can do now, and where the window is.
+    private static func describe(to name: String, extra: String) {
+        let menus = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
+        menus.forEach { $0.update() }
+        var lines = [extra] + menus.flatMap { menu in
+            menu.items.filter { !$0.isSeparatorItem }.map { "\(menu.title) > \($0.title) [\($0.keyEquivalent)] \($0.isEnabled ? "on" : "off")" }
+        }
+        for window in NSApp.windows where window.isVisible {
+            lines.append("window \(window.frame), visible screen \(window.screen?.visibleFrame ?? .zero)")
+        }
+        try? lines.joined(separator: "\n").write(to: URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: name + ".txt"),
+                                                 atomically: true, encoding: .utf8)
     }
 
     private static func snapshot(to name: String) {

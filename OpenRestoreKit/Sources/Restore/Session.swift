@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 public final class Item: Identifiable {
     public nonisolated let id = UUID()
     public nonisolated let url: URL
+    /// The file's own size, which can be more than what is read of it.
+    let fileSize: PixelSize
     /// The original in pixels. Only what is shown stays in memory: the model's copy is read again when needed.
     let width, height: Int
     var pixels: PixelSize { PixelSize(width: width, height: height) }
@@ -37,7 +39,7 @@ public final class Item: Identifiable {
     public var isAdjusting = false
 
     public var name: String { url.lastPathComponent }
-    public var size: String { "\(width)×\(height)" }
+    public var size: String { "\(fileSize.width)×\(fileSize.height)" }
     /// True between asking to stop and the work coming to a halt.
     public fileprivate(set) var isStopping = false
     /// True while the model is redoing a part that came out with a grid in it.
@@ -62,6 +64,7 @@ public final class Item: Identifiable {
         let photo = try Photo(contentsOf: url)
         let image = photo.image
         (width, height) = (image.width, image.height)
+        fileSize = photo.fileSize
         originalType = photo.outputType
         before = try photo.makeCGImage(image, deep: false)
         face = try photo.faces().first.map { Item.area(around: $0, in: image) }
@@ -127,6 +130,12 @@ public final class Session {
     /// The size the selected photo would come out at.
     public var resultSize: PixelSize? {
         selected.map { size.pixels(width: $0.width, height: $0.height, isPro: isPro) }
+    }
+
+    /// True when even the largest result is smaller than the selected photo's file.
+    public var isSmallerThanOriginal: Bool {
+        guard isPro, let item = selected, let size = resultSize else { return false }
+        return size.width < item.fileSize.width
     }
 
     /// True when the size asked for is more than the free version writes, for the selected photo.

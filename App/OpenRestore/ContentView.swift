@@ -33,6 +33,7 @@ struct ContentView: View {
     @Bindable var session: Session
     @Bindable var store: ModelStore
     @Bindable var purchases: Purchases
+    let requests: MenuRequests
     @State private var isAdding = false
     @State private var isTargeted = false
     @State private var showsSidebar = true
@@ -103,6 +104,7 @@ struct ContentView: View {
             get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {}
         .alert(session.folderRun.message ?? "", isPresented: Binding(
             get: { session.folderRun.message != nil }, set: { if !$0 { session.folderRun.message = nil } })) {}
+        .onChange(of: requests.pending, initial: true) { answer($1) }
         .sheet(isPresented: $purchases.isOffering) { ProSheet(purchases: purchases) }
         .task { await purchases.start { session.isPro = $0 } }
         // A folder left unfinished comes back, waiting to be resumed.
@@ -113,6 +115,20 @@ struct ContentView: View {
         #if DEBUG
         .task { await Debug.run(session: session, zoom: zoom, purchases: purchases) }
         #endif
+    }
+
+    private func answer(_ request: MenuRequests.Request?) {
+        guard let request else { return }
+        requests.pending = nil
+        let item = showsFolder ? nil : session.selected
+        switch request {
+        case .add: isAdding = true
+        case .addFolder: chooseFolder()
+        case .restore where item?.phase == .prepare && !session.isWorking && store.installed.contains(session.model.id):
+            requestRestore()
+        case .export where item?.phase == .review: export()
+        case .restore, .export: NSSound.beep()
+        }
     }
 
     /// A long restore is worth a question first: an area takes about a minute and shows what the options will do.
