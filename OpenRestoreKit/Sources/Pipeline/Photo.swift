@@ -33,7 +33,18 @@ public struct Photo: @unchecked Sendable {
     let type: UTType
 
     public init(contentsOf url: URL) throws {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw PhotoError.unreadable }
+        try self.init(source)
+    }
+
+    /// From a file's bytes, already read.
+    public init(_ data: Data) throws {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw PhotoError.unreadable }
+        try self.init(source)
+    }
+
+    private init(_ source: CGImageSource) throws {
+        guard
               let identifier = CGImageSourceGetType(source), let type = UTType(identifier as String),
               let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw PhotoError.unreadable }

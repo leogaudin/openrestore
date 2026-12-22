@@ -75,7 +75,10 @@ struct OpenRestoreApp: App {
             ContentView(session: session, store: store, purchases: purchases, requests: requests)
                 .frame(minWidth: 960, minHeight: 540)
                 .preferredColorScheme(appearance.scheme)
-                .onOpenURL { session.add([$0]) }
+                .onOpenURL { url in
+                    _ = url.startAccessingSecurityScopedResource()
+                    Task { await session.add([url]) }
+                }
                 .onAppear {
                     delegate.session = session
                     DispatchQueue.main.async { delegate.fillScreen() }

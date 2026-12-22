@@ -9,6 +9,9 @@ import UniformTypeIdentifiers
 public final class Item: Identifiable {
     public nonisolated let id = UUID()
     public nonisolated let url: URL
+    /// The file as it was when added. It is read again from here: a photo dropped on the window can only be opened
+    /// for a moment, and any file can be moved while its photo waits.
+    private let file: Data
     /// The file's own size, which can be more than what is read of it.
     let fileSize: PixelSize
     /// The original in pixels. Only what is shown stays in memory: the model's copy is read again when needed.
@@ -76,29 +79,56 @@ public final class Item: Identifiable {
         return CGRect(x: left, y: top, width: right - left, height: bottom - top)
     }
 
-    fileprivate init(url: URL) throws {
-        self.url = url
-        let photo = try Photo(contentsOf: url)
-        let image = photo.image
-        (width, height) = (image.width, image.height)
-        fileSize = photo.fileSize
-        originalType = photo.outputType
-        before = try photo.makeCGImage(image, deep: false)
-        face = try photo.faces().first.map { Item.area(around: $0, in: image) }
+    /// What reading a file gives, worked out away from the window.
+    fileprivate struct Contents: @unchecked Sendable {
+        let file: Data
+        let fileSize: PixelSize, pixels: PixelSize
+        let type: UTType
+        let before: CGImage
+        let face: CGRect?
+
+        /// One photo at a time, on a queue of its own: Vision blocks the thread it is called on while it works on
+        /// others, so on Swift's shared threads a few photos together would wait for each other for ever.
+        private static let queue = DispatchQueue(label: "org.leogaudin.openrestore.reading", qos: .userInitiated)
+
+        static func read(_ url: URL) async throws -> Contents {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.async { continuation.resume(with: Result { try Contents(of: url) }) }
+            }
+        }
+
+        private init(of url: URL) throws {
+            // Big scans are left on disk until they are needed.
+            let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            file = try Data(contentsOf: url, options: bytes > 50_000_000 ? .mappedIfSafe : [])
+            let photo = try Photo(file)
+            pixels = PixelSize(width: photo.image.width, height: photo.image.height)
+            fileSize = photo.fileSize
+            type = photo.outputType
+            before = try photo.makeCGImage(photo.image, deep: false)
+            face = try photo.faces().first.map { Item.area(around: $0, in: photo.image) }
+        }
     }
 
-    /// The photo read again from its file, which must still be the one that was opened.
-    fileprivate func load() async throws -> Photo {
-        let (url, width, height) = (url, width, height)
-        return try await Task.detached {
-            let photo = try Photo(contentsOf: url)
-            guard photo.image.width == width, photo.image.height == height else { throw PhotoError.unreadable }
-            return photo
-        }.value
+    fileprivate init(url: URL, _ contents: Contents) {
+        self.url = url
+        file = contents.file
+        (width, height) = (contents.pixels.width, contents.pixels.height)
+        fileSize = contents.fileSize
+        originalType = contents.type
+        before = contents.before
+        face = contents.face
     }
+
+    fileprivate func load() async throws -> Photo {
+        let file = file
+        return try await Task.detached { try Photo(file) }.value
+    }
+
+    fileprivate func original() throws -> Photo { try Photo(file) }
 
     /// A square with room around a face, kept inside the image.
-    static func area(around face: CGRect, in image: RGBImage) -> CGRect {
+    nonisolated static func area(around face: CGRect, in image: RGBImage) -> CGRect {
         let side = min(Int(max(face.width, face.height) * 1.8), min(image.width, image.height, 256))
         let left = min(max(Int(face.midX) - side / 2, 0), image.width - side)
         let top = min(max(Int(face.midY) - side / 2, 0), image.height - side)
@@ -186,11 +216,15 @@ public final class Session {
                            fixesFading: fixesFolderFading)
     }
 
-    public func add(_ urls: [URL]) {
+    /// Adds photos one by one, reading them away from the window so that it stays alive with hundreds.
+    public func add(_ urls: [URL]) async {
         var unreadable: [String] = []
         for url in urls where !items.contains(where: { $0.url == url }) {
             do {
-                let item = try Item(url: url)
+                let contents = try await Item.Contents.read(url)
+                // The same photo can have been added twice in the meantime.
+                guard !items.contains(where: { $0.url == url }) else { continue }
+                let item = Item(url: url, contents)
                 items.append(item)
                 selection = selection ?? item.id
             } catch {
@@ -323,7 +357,7 @@ public final class Session {
             }
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             let type = exportType ?? item.originalType
-            try Photo(contentsOf: item.url).write(result, to: url, options: ExportOptions(type: type, quality: exportQuality,
+            try item.original().write(result, to: url, options: ExportOptions(type: type, quality: exportQuality,
                                                                          keepsMetadata: keepsMetadata, deepColour: exportDeepColour))
         } catch {
             message = String(localized: "Couldn't export \(item.name).")
@@ -339,7 +373,7 @@ extension Session {
     /// `result` is a real restoration to review; without one the original is only enlarged.
     public func debugShow(_ stage: DebugStage, result: URL? = nil) {
         guard let item = selected else { return }
-        guard let photo = try? Photo(contentsOf: item.url) else { return }
+        guard let photo = try? item.original() else { return }
         let image = photo.image
         let big = result.flatMap { try? Photo(contentsOf: $0).image }
             ?? image.resized(width: image.width * 2, height: image.height * 2)

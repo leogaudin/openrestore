@@ -109,7 +109,7 @@ private struct Failing: Upscaling {
         let session = Session(engine: Doubler())
         let original = try picture(in: folder)
         session.size = .times(2)
-        session.add([original, original, folder.appendingPathComponent("missing.jpg")])
+        await session.add([original, original, folder.appendingPathComponent("missing.jpg")])
         #expect(session.items.count == 1)
         #expect(session.message == "Couldn't open missing.jpg.")
         let item = try #require(session.selected)
@@ -128,7 +128,7 @@ private struct Failing: Upscaling {
         let session = Session(engine: Doubler())
         let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")
-        session.add([portrait])
+        await session.add([portrait])
         let item = try #require(session.selected)
         let face = try #require(item.face)
         #expect(face.width == face.height && face.width <= 256)
@@ -141,7 +141,7 @@ private struct Failing: Upscaling {
         let session = Session(engine: Doubler())
         let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")
-        session.add([portrait])
+        await session.add([portrait])
         let item = try #require(session.selected)
         let (w, h) = (Double(item.before.width), Double(item.before.height))
         // Dragged from outside the photo and too small: kept inside, and at least 48 pixels each way.
@@ -156,7 +156,7 @@ private struct Failing: Upscaling {
 
     @Test func exportsInTheFormatChosen() async throws {
         let session = Session(engine: Doubler())
-        session.add([try picture(in: folder)])
+        await session.add([try picture(in: folder)])
         session.size = .times(2)
         session.restoreSelected()
         await session.finish()
@@ -188,7 +188,7 @@ private struct Failing: Upscaling {
         let session = Session(engine: Doubler())
         session.isPro = false
         session.size = .times(2)
-        session.add([wide])
+        await session.add([wide])
         #expect(session.isSizeLimited && session.resultSize?.width == 1600)
         session.restoreSelected()
         await session.finish()
@@ -208,14 +208,34 @@ private struct Failing: Upscaling {
                                             to: PixelSize(width: 1200, height: 1592)) == 4)
     }
 
-    @Test func saysSoWhenAPhotoIsGoneByTheTimeItIsRestored() async throws {
+    @Test(.timeLimit(.minutes(1))) func addsManyPhotosAtOnceWithoutWaitingForEver() async throws {
+        let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")
+        let session = Session(engine: Doubler())
+        await withTaskGroup(of: Void.self) { group in
+            for i in 0..<24 {
+                let copy = folder.appendingPathComponent("\(i).jpg")
+                try? FileManager.default.copyItem(at: portrait, to: copy)
+                group.addTask { await session.add([copy]) }
+            }
+        }
+        #expect(session.items.count == 24)
+    }
+
+    @Test func restoresAndExportsAPhotoWhoseFileIsGone() async throws {
+        // As when it was dropped on the window, and can no longer be opened.
         let session = Session(engine: Doubler())
         let photo = try picture(in: folder)
-        session.add([photo])
+        await session.add([photo, photo])
+        #expect(session.items.count == 1)
         try FileManager.default.removeItem(at: photo)
         session.restoreSelected()
         await session.finish()
-        #expect(session.message?.hasPrefix("The photo couldn't be read") == true && !session.isWorking)
+        let item = try #require(session.selected)
+        #expect(session.message == nil && item.after?.width == 80)
+        let output = folder.appendingPathComponent("kept.png")
+        session.export(item, to: output)
+        #expect(try Photo(contentsOf: output).image.width == 80)
     }
 
     @Test func advisesMoreMemoryOnlyWhereItHelps() {
@@ -226,7 +246,7 @@ private struct Failing: Upscaling {
 
     @Test func showsFadedColoursPutRightAndRestoresFromThem() async throws {
         let session = Session(engine: Doubler())
-        session.add([URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        await session.add([URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")])
         let item = try #require(session.selected)
         item.fixesFading = true
@@ -248,7 +268,7 @@ private struct Failing: Upscaling {
         let session = Session(engine: Doubler())
         let original = try picture(in: folder)
         let before = try Data(contentsOf: original)
-        session.add([original])
+        await session.add([original])
         session.restoreSelected()
         await session.finish()
         session.export(try #require(session.selected), to: original)
@@ -257,7 +277,7 @@ private struct Failing: Upscaling {
 
     @Test func saysWhereAMissingModelGoes() async throws {
         let session = Session(engine: Engine(modelsFolder: folder))
-        session.add([try picture(in: folder)])
+        await session.add([try picture(in: folder)])
         session.restoreSelected()
         await session.finish()
         #expect(session.message == "Download Kandinsky first.")

@@ -89,14 +89,12 @@ struct ContentView: View {
         .animation(.smooth(duration: 0.25), value: inspectorVisible)
         .tint(Palette.accent)
         .dropDestination(for: URL.self, action: { urls, _ in
-            session.add(urls)
+            open(urls)
             return true
         }, isTargeted: { isTargeted = $0 })
         .fileImporter(isPresented: $isAdding, allowedContentTypes: [.image], allowsMultipleSelection: true) {
             guard case .success(let urls) = $0 else { return }
-            // Access lasts as long as the app runs: the photo is written from its metadata later.
-            urls.forEach { _ = $0.startAccessingSecurityScopedResource() }
-            session.add(urls)
+            open(urls)
         }
         .alert(session.message ?? "", isPresented: Binding(
             get: { session.message != nil }, set: { if !$0 { session.message = nil } })) {}
@@ -155,6 +153,20 @@ struct ContentView: View {
         }
     }
 
+    /// Photos chosen or dropped; a folder dropped is restored as one.
+    private func open(_ urls: [URL]) {
+        urls.forEach { _ = $0.startAccessingSecurityScopedResource() }
+        if let folder = urls.first(where: \.hasDirectoryPath) { plan(folder) }
+        let photos = urls.filter { !$0.hasDirectoryPath }
+        if !photos.isEmpty { Task { await session.add(photos) } }
+    }
+
+    private func plan(_ folder: URL) {
+        guard session.isPro else { return purchases.isOffering = true }
+        if !session.folderRun.isRunning { session.folderRun.choose(folder) }
+        if session.folderRun.isShown { session.isViewingFolder = true }
+    }
+
     private func resumeFolder() {
         guard session.isPro else { return purchases.isOffering = true }
         session.folderRun.resume()
@@ -171,8 +183,7 @@ struct ContentView: View {
         panel.canChooseDirectories = true
         panel.prompt = String(localized: "Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        session.folderRun.choose(url)
-        if session.folderRun.isShown { session.isViewingFolder = true }
+        plan(url)
     }
 
     private func export() {

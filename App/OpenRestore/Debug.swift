@@ -24,7 +24,7 @@ enum Debug {
     static func run(session: Session, zoom: ZoomState, purchases: Purchases) async {
         let defaults = UserDefaults.standard
         guard let photo = defaults.string(forKey: "debugPhoto") else { return }
-        session.add([URL(fileURLWithPath: photo)])
+        await session.add([URL(fileURLWithPath: photo)])
         try? await Task.sleep(for: .milliseconds(400))
         if let window = NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.windows.first {
             if let size = defaults.string(forKey: "debugSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
