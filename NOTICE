@@ -12,4 +12,8 @@ remain the property of their respective owners.
 | [mlx-gen](https://github.com/lpalbou/mlx-gen), from [mflux](https://github.com/filipstrand/mflux) | The Python implementation the SeedVR2 port follows and is checked against | MIT | Not shipped |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) x4plus | Fast enlargement model | BSD-3-Clause | Downloaded at runtime, not shipped |
 
+The portraits in the App Store slides and in the tests are in the public domain: a family portrait of 1900–1910 from the
+Archives of Ontario (William Hampden Tener fonds, I0052748), and a photograph by Dorothea Lange, 1940, from the United
+States National Archives (NARA 521788).
+
 The licences of the models are in their repositories on Hugging Face. Nothing in this file is legal advice.
