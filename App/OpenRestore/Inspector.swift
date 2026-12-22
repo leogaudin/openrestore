@@ -18,9 +18,9 @@ struct Inspector: View {
 
     private static let sizes: [(String, OutputSize)] = [
         ("2×", .times(2)), ("4×", .times(4)),
-        ("Print 13×18 cm", .print(widthCM: 13, heightCM: 18)),
-        ("Print 20×30 cm", .print(widthCM: 20, heightCM: 30)),
-        ("Print 30×45 cm", .print(widthCM: 30, heightCM: 45)),
+        (String(localized: "Print 13×18 cm"), .print(widthCM: 13, heightCM: 18)),
+        (String(localized: "Print 20×30 cm"), .print(widthCM: 20, heightCM: 30)),
+        (String(localized: "Print 30×45 cm"), .print(widthCM: 30, heightCM: 45)),
     ]
 
     var body: some View {
@@ -47,8 +47,8 @@ struct Inspector: View {
     @ViewBuilder private var restoreSections: some View {
         Group2("Model") {
             Button { choosing = true } label: { PopUpFace(text: session.model.name) }.buttonStyle(.plain)
-            Note(session.model.detail)
-            if let advice = session.model.memoryAdvice() { Note(advice) }
+            Note(verbatim: session.model.detail)
+            if let advice = session.model.memoryAdvice() { Note(verbatim: advice) }
             if !installed, store.progress[session.model.id] == nil {
                 Note("Not downloaded yet · \(session.model.bytes.formatted(.byteCount(style: .file)))")
             }
@@ -133,6 +133,7 @@ struct Inspector: View {
                 }
             }
             if options.supportsDeepColour {
+                Text("Bit depth").font(.system(size: 13)).padding(.bottom, -10)
                 Picker("Bit depth", selection: Binding(
                     get: { session.exportDeepColour.map { $0 ? "deep" : "8" } ?? "auto" },
                     set: { session.exportDeepColour = $0 == "auto" ? nil : $0 == "deep" }
@@ -141,7 +142,7 @@ struct Inspector: View {
                     Text("8-bit").tag("8")
                     Text("\(options.deepestBits)-bit").tag("deep")
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.segmented).labelsHidden()
                 Note("\(options.deepestBits) bits keep finer gradients, in a bigger file.").padding(.top, -8)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -158,28 +159,34 @@ struct Inspector: View {
 
     private var formatName: String {
         if let type = session.exportType { return ExportOptions.name(of: type) }
-        guard let original = originalType else { return "Same as each original" }
-        return "Same as original (\(ExportOptions.name(of: original)))"
+        guard let original = originalType else { return String(localized: "Same as each original") }
+        return String(localized: "Same as original (\(ExportOptions.name(of: original)))")
     }
 
     static func duration(_ seconds: Double) -> String {
-        seconds < 60 ? "under a minute" : "about \(Int((seconds / 60).rounded())) min"
+        if seconds < 60 { return String(localized: "under a minute") }
+        let minutes = Int((seconds / 60).rounded())
+        if minutes < 90 { return String(localized: "about \(minutes) min") }
+        // Nobody plans a night around the minutes: the nearest half hour.
+        let halves = Int((seconds / 1800).rounded())
+        let hours = "\(halves / 2)" + (halves.isMultiple(of: 2) ? "" : "½")
+        return String(localized: "about \(hours) h")
     }
 }
 
 /// A group of controls under a small monospaced heading.
 private struct Group2<Content: View>: View {
-    let title: String
+    let title: LocalizedStringResource
     @ViewBuilder var content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(title.uppercased()).font(.mono(10.5, .medium)).tracking(0.9).foregroundStyle(.secondary)
+            Text(String(localized: title).localizedUppercase).font(.mono(10.5, .medium)).tracking(0.9).foregroundStyle(.secondary)
             content
         }
     }
@@ -187,7 +194,8 @@ private struct Group2<Content: View>: View {
 
 private struct Note: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
+    init(verbatim text: String) { self.text = text }
 
     var body: some View {
         Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -195,9 +203,9 @@ private struct Note: View {
 }
 
 private struct Row: View {
-    let label: String
+    let label: LocalizedStringResource
     let value: String
-    init(_ label: String, _ value: String) { self.label = label; self.value = value }
+    init(_ label: LocalizedStringResource, _ value: String) { self.label = label; self.value = value }
 
     var body: some View {
         HStack {

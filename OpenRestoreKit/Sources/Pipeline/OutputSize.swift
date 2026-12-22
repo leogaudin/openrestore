@@ -11,7 +11,7 @@ public enum OutputSize: Sendable, Hashable, Codable {
     /// The longest side the free version writes.
     public static let freeLongestSide = 1600
 
-    public func pixels(width: Int, height: Int, isPro: Bool) -> (width: Int, height: Int) {
+    public func pixels(width: Int, height: Int, isPro: Bool) -> PixelSize {
         let long = Double(max(width, height)), short = Double(min(width, height))
         var factor: Double
         switch self {
@@ -23,7 +23,8 @@ public enum OutputSize: Sendable, Hashable, Codable {
         }
         let limit = Double(isPro ? Self.longestSide : Self.freeLongestSide)
         factor = min(factor, limit / long)
-        return (max(1, Int((Double(width) * factor).rounded())), max(1, Int((Double(height) * factor).rounded())))
+        return PixelSize(width: max(1, Int((Double(width) * factor).rounded())),
+                         height: max(1, Int((Double(height) * factor).rounded())))
     }
 }
 

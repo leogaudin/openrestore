@@ -3,17 +3,19 @@ import MLX
 import MLXRandom
 import Pipeline
 
-/// 4× restoration with SeedVR2 7B (Apache-2.0), 4-bit or 8-bit.
+/// Restoration with SeedVR2 7B (Apache-2.0), 4-bit or 8-bit, at up to 4× the original's size.
 ///
 /// The transformer's weights are 4.4 GB and the autoencoder's working memory at 1024 pixels is several more, so
 /// they are never in memory together: every tile is encoded, then every tile goes through the transformer, which is
 /// dropped, then every tile is decoded.
 public final class SeedVR2Upscaler {
-    public static let tiler = Tiler(tileSize: 256, scale: 4)
+    /// Tiles of the finished picture.
+    public static let tiler = Tiler(tileSize: 1024, scale: 1)
 
     /// What one tile carries between the three passes.
     private struct Tile {
-        let source: RGBImage
+        /// Where it is in the finished picture. Its pixels are made again when needed, to hold memory down.
+        let left: Int, top: Int
         /// The picture's latent and a mask of ones: (1, height, width, 17).
         let condition: MLXArray
         /// The restored latent, once the transformer has run.
@@ -52,15 +54,17 @@ public final class SeedVR2Upscaler {
     ///   - steps: more steps give the model more room to invent. Left out, a tile takes the model's own single step,
     ///     and is redone in four when that step left its noise behind as a fine grid.
     ///   - refining: told when such a redo starts and ends, as it takes several times longer than the first try.
-    public func upscale(_ image: RGBImage, steps: Int? = nil, seed: UInt64 = 42,
+    public func upscale(_ image: RGBImage, to size: PixelSize, steps: Int? = nil, seed: UInt64 = 42,
                         progress: ((Int, Int) -> Void)? = nil,
                         refining: ((Bool) -> Void)? = nil) throws -> RGBImage {
         precondition(steps ?? 1 >= 1, "At least one step")
         var transformer: Transformer?
-        let tiles = Self.tiler.tileCount(width: image.width, height: image.height)
+        let tiles = Self.tiler.tileCount(width: size.width, height: size.height)
         var processed = 0
-        return try Self.tiler.upscale(image, progress: progress, prepare: { tile in
-            try encode(tile)
+        let big = Enlargement(of: image, to: size, filter: .pillow)
+        let side = Self.tiler.tileSize
+        return try Self.tiler.upscale(size, progress: progress, prepare: { left, top in
+            Tile(left: left, top: top, condition: try encode(big.tile(left: left, top: top, side: side)))
         }, process: { tile in
             if transformer == nil { transformer = Transformer(weights: try Self.load(folder, "transformer"), bits: bits) }
             var tile = tile
@@ -71,16 +75,15 @@ public final class SeedVR2Upscaler {
                 Memory.clearCache()
             }
             return tile
-        }, finish: { try finish($0, automatic: steps == nil, seed: seed, refining: refining) })
+        }, finish: { try finish($0, source: big.tile(left: $0.left, top: $0.top, side: side), automatic: steps == nil, seed: seed, refining: refining) })
     }
 
-    private func encode(_ tile: RGBImage) throws -> Tile {
-        let big = Resize.enlarge(tile, by: 4)
+    private func encode(_ big: RGBImage) throws -> MLXArray {
         let pixels = MLXArray(big.pixels, [1, big.height, big.width, 3]) * 2 - 1
         let latent = try vae.encode(pixels.asType(.bfloat16)).asType(.float32)
         let condition = concatenated([latent, MLXArray.ones([latent.dim(0), latent.dim(1), latent.dim(2), 1])], axis: -1)
         eval(condition)
-        return Tile(source: tile, condition: condition, latent: nil)
+        return condition
     }
 
     private func denoise(_ condition: MLXArray, _ transformer: Transformer, steps: Int, seed: UInt64) throws -> MLXArray {
@@ -99,8 +102,8 @@ public final class SeedVR2Upscaler {
         return sample
     }
 
-    private func finish(_ tile: Tile, automatic: Bool, seed: UInt64, refining: ((Bool) -> Void)?) throws -> RGBImage {
-        let big = Resize.enlarge(tile.source, by: 4)
+    private func finish(_ tile: Tile, source big: RGBImage, automatic: Bool, seed: UInt64,
+                        refining: ((Bool) -> Void)?) throws -> RGBImage {
         let pixels = MLXArray(big.pixels, [1, big.height, big.width, 3]) * 2 - 1
         var decoded = try decode(tile.latent!)
         if automatic && Residue.isPresent(in: decoded, source: pixels) {
@@ -124,50 +127,6 @@ public final class SeedVR2Upscaler {
         let decoded = clip(try vae.decode(latent.asType(.bfloat16)).asType(.float32), min: -1, max: 1)
         eval(decoded)
         return decoded
-    }
-}
-
-/// Resizing as the reference does it, with Pillow's bicubic filter.
-enum Resize {
-    /// Pillow's `Image.resize(..., BICUBIC)`: Catmull-Rom (a = -0.5), weights renormalised where the picture ends,
-    /// the horizontal pass rounded to 8 bits before the vertical one.
-    static func enlarge(_ image: RGBImage, by factor: Int) -> RGBImage {
-        func kernel(_ x: Double) -> Double {
-            let x = abs(x), a = -0.5
-            if x < 1 { return ((a + 2) * x - (a + 3)) * x * x + 1 }
-            return x < 2 ? (((x - 5) * x + 8) * x - 4) * a : 0
-        }
-        func taps(_ count: Int) -> [(start: Int, weights: [Float])] {
-            (0..<count * factor).map { i in
-                let center = (Double(i) + 0.5) / Double(factor)
-                let start = max(Int(center - 2 + 0.5), 0), end = min(Int(center + 2 + 0.5), count)
-                let raw = (start..<end).map { kernel(Double($0) - center + 0.5) }
-                let sum = raw.reduce(0, +)
-                return (start, raw.map { Float($0 / sum) })
-            }
-        }
-        func eight(_ v: Float) -> Float { (min(max(v * 255, 0), 255)).rounded() / 255 }
-        var wide = RGBImage(width: image.width * factor, height: image.height)
-        for (x, tap) in taps(image.width).enumerated() {
-            for y in 0..<image.height {
-                for c in 0..<3 {
-                    var sum: Float = 0
-                    for (k, weight) in tap.weights.enumerated() { sum += image[tap.start + k, y, c] * weight }
-                    wide[x, y, c] = eight(sum)
-                }
-            }
-        }
-        var out = RGBImage(width: wide.width, height: image.height * factor)
-        for (y, tap) in taps(image.height).enumerated() {
-            for x in 0..<wide.width {
-                for c in 0..<3 {
-                    var sum: Float = 0
-                    for (k, weight) in tap.weights.enumerated() { sum += wide[x, tap.start + k, c] * weight }
-                    out[x, y, c] = eight(sum)
-                }
-            }
-        }
-        return out
     }
 }
 

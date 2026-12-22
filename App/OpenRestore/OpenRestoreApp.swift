@@ -15,12 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if UserDefaults.standard.string(forKey: "debugSnapshot") != nil { return .terminateNow }
         #endif
         let alert = NSAlert()
-        alert.messageText = "Quit while restoring?"
+        alert.messageText = String(localized: "Quit while restoring?")
         alert.informativeText = session.folderRun.isRunning
-            ? "Restoring stops when OpenRestore quits. Finished photos are saved, and you can resume the rest next time you open the app."
-            : "Restoring stops when OpenRestore quits, and this photo would have to start again."
-        alert.addButton(withTitle: "Keep Restoring")
-        alert.addButton(withTitle: "Quit")
+            ? String(localized: "Restoring stops when OpenRestore quits. Finished photos are saved, and you can resume the rest next time you open the app.")
+            : String(localized: "Restoring stops when OpenRestore quits, and this photo would have to start again.")
+        alert.addButton(withTitle: String(localized: "Keep Restoring"))
+        alert.addButton(withTitle: String(localized: "Quit"))
         return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
     }
 }

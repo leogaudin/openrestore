@@ -92,8 +92,8 @@ struct CompareView: View {
         pictureView(image, size).scaleEffect(zoom.level).offset(zoom.offset)
     }
 
-    private func label(_ text: String) -> some View {
-        Text(text.uppercased()).font(.mono(10, .medium)).tracking(0.6).foregroundStyle(.white)
+    private func label(_ text: LocalizedStringResource) -> some View {
+        Text(String(localized: text).localizedUppercase).font(.mono(10, .medium)).tracking(0.6).foregroundStyle(.white)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(.black.opacity(0.5), in: .rect(cornerRadius: 3)).padding(10)
     }

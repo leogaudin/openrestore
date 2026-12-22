@@ -28,7 +28,8 @@ func matchesThePythonRunner() throws {
     }
 
     let tile = RGBImage(width: 64, height: 64, pixels: try load("tile"))
-    try check("bicubic", KandinskyUpscaler.bicubic4x(tile).pixels, limit: 1e-5)
+    try check("bicubic", Enlargement(of: tile, to: PixelSize(width: 256, height: 256), filter: .torch)
+        .tile(left: 0, top: 0, side: 256).pixels, limit: 1e-5)
 
     // Everything in 32-bit floats: in bfloat16 the order of operations alone moves results by several percent.
     let raw = try loadArrays(url: weights.appendingPathComponent("flux1-schnell-vae.safetensors"))
@@ -41,7 +42,7 @@ func matchesThePythonRunner() throws {
 
     // Each stage starts from the reference's input, so that one difference doesn't hide the next.
     let input = MLXArray(try load("latent"), [1, 32, 32, 16])
-    let t = KandinskyUpscaler.timesteps[0]
+    let t = KandinskyUpscaler.timesteps(enlargedBy: 4)[0]
     let step = Transformer.bakedTimesteps.firstIndex(of: t)!
     let prediction = try transformer(input, step: step, dtype: .float32)
     try check("prediction", prediction.asArray(Float.self), limit: 1e-2)

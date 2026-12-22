@@ -4,17 +4,17 @@ import Models
 import Pipeline
 import SeedVR2
 
-/// Enlarges pixels. The app uses `Engine`; tests stand in for it.
+/// Restores pixels, giving them back at the size asked for. The app uses `Engine`; tests stand in for it.
 public protocol Upscaling: Sendable {
     /// `refining` is told when a model starts and stops redoing part of the picture.
-    func upscale(_ image: RGBImage, model: Model, creativity: Int,
+    func upscale(_ image: RGBImage, to size: PixelSize, model: Model, creativity: Int,
                  progress: @escaping @Sendable (Int, Int) -> Void,
                  refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage
 }
 
 public struct MissingModel: Error, LocalizedError {
     public let name: String
-    public var errorDescription: String? { "Download \(name) first." }
+    public var errorDescription: String? { String(localized: "Download \(name) first.") }
 }
 
 /// Loads each model once and runs one photo at a time, off the main thread.
@@ -33,7 +33,7 @@ public actor Engine: Upscaling {
         folder = modelsFolder
     }
 
-    public func upscale(_ image: RGBImage, model: Model, creativity: Int,
+    public func upscale(_ image: RGBImage, to size: PixelSize, model: Model, creativity: Int,
                         progress: @escaping @Sendable (Int, Int) -> Void,
                         refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage {
         let files = model.files.map { folder.appending(path: $0.location) }
@@ -53,21 +53,20 @@ public actor Engine: Upscaling {
             }
         }
         switch loaded!.upscaler {
-        case .kandinsky(let upscaler): return try upscaler.upscale(image, creativity: creativity, progress: progress)
-        case .seedvr2(let upscaler): return try upscaler.upscale(image, progress: progress, refining: refining)
-        case .fast(let upscaler): return try upscaler.upscale(image, progress: progress)
+        case .kandinsky(let upscaler): return try upscaler.upscale(image, to: size, creativity: creativity, progress: progress)
+        case .seedvr2(let upscaler): return try upscaler.upscale(image, to: size, progress: progress, refining: refining)
+        case .fast(let upscaler): return try upscaler.upscale(image, to: size, progress: progress)
         }
     }
 }
 
 extension Model {
-    /// How many tiles a photo of this size is cut into.
-    func tileCount(width: Int, height: Int) -> Int {
-        let tiler = switch engine {
-        case .kandinsky: KandinskyUpscaler.tiler
-        case .seedvr2: SeedVR2Upscaler.tiler
-        case .realESRGAN: FastUpscaler.tiler
+    /// How many tiles restoring a photo to this size takes.
+    func tileCount(from photo: PixelSize, to size: PixelSize) -> Int {
+        switch engine {
+        case .kandinsky: KandinskyUpscaler.tiler.tileCount(width: size.width, height: size.height)
+        case .seedvr2: SeedVR2Upscaler.tiler.tileCount(width: size.width, height: size.height)
+        case .realESRGAN: FastUpscaler.tiler(from: photo, to: size).tileCount(width: photo.width, height: photo.height)
         }
-        return tiler.tileCount(width: width, height: height)
     }
 }

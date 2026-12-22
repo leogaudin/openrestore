@@ -129,22 +129,41 @@ extension View {
     }
 }
 
-/// Where the person is in the work: prepare, restore, review.
+/// Where the person is in the work: prepare, restore, review. Only the current step when there is no room for all.
 struct Steps: View {
     let current: Int
+    private static let names: [LocalizedStringResource] = ["Prepare", "Restore", "Review"]
 
     var body: some View {
-        HStack(spacing: 14) {
-            ForEach(Array(["Prepare", "Restore", "Review"].enumerated()), id: \.offset) { index, name in
-                Text(name.uppercased()).font(.mono(10.5, index == current ? .semibold : .regular)).tracking(0.9)
-                    .foregroundStyle(index == current ? Color.primary : Color.secondary.opacity(0.75))
-                    .padding(.vertical, 4)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(index == current ? Palette.accent : .clear).frame(height: 2)
-                    }
-                if index < 2 { Text("/").font(.mono(10.5)).foregroundStyle(.quaternary) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                ForEach(Self.names.indices, id: \.self) { index in
+                    step(index)
+                    if index < 2 { Text(verbatim: "/").font(.mono(10.5)).foregroundStyle(.quaternary) }
+                }
             }
+            step(current)
         }
         .animation(.smooth, value: current)
     }
+
+    private func step(_ index: Int) -> some View {
+        Text(String(localized: Self.names[index]).localizedUppercase)
+            .font(.mono(10.5, index == current ? .semibold : .regular)).tracking(0.9).lineLimit(1).fixedSize()
+            .foregroundStyle(index == current ? Color.primary : Color.secondary.opacity(0.75))
+            .padding(.vertical, 4)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(index == current ? Palette.accent : .clear).frame(height: 2)
+            }
+    }
+}
+
+/// Lets the app quit while a sheet with this in it is open. AppKit refuses by default.
+struct AllowsQuitting: NSViewRepresentable {
+    private final class Probe: NSView {
+        override func viewDidMoveToWindow() { window?.preventsApplicationTerminationWhenModal = false }
+    }
+
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ view: NSView, context: Context) {}
 }

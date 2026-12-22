@@ -11,11 +11,10 @@ public final class Item: Identifiable {
     public nonisolated let url: URL
     /// The original in pixels. Only what is shown stays in memory: the model's copy is read again when needed.
     let width, height: Int
+    var pixels: PixelSize { PixelSize(width: width, height: height) }
     public let before: CGImage
     public fileprivate(set) var after: CGImage?
     fileprivate var result: RGBImage?
-    /// The model's own result, kept when the free version's limit made it smaller, so Pro needs no second restore.
-    fileprivate var full: (image: RGBImage, size: OutputSize)?
     /// Between 0 and 1 while this photo is being worked on.
     public fileprivate(set) var progress: Double?
     public enum Activity: Sendable { case restoring, previewing }
@@ -92,7 +91,7 @@ public final class Item: Identifiable {
     /// The name offered when exporting: the original's, marked as restored, in the format chosen.
     public func exportName(as type: UTType? = nil) -> String {
         let ext = ExportOptions.fileExtension(for: type ?? originalType, original: url)
-        return url.deletingPathExtension().lastPathComponent + " restored." + ext
+        return String(localized: "\(url.deletingPathExtension().lastPathComponent) restored") + "." + ext
     }
 
     public var exportName: String { exportName() }
@@ -110,7 +109,7 @@ public final class Session {
     public var model = Model.recommended
     public var size = OutputSize.times(4)
     /// The free version restores one photo at a time, up to `OutputSize.freeLongestSide`. Pro adds full size and folders.
-    public var isPro = true { didSet { if isPro && !oldValue { enlargeLimited() } } }
+    public var isPro = true
     /// 0 stays closest to the original; 8 adds the most.
     public var creativity = 0
     /// How restored photos are written. The format follows each original until one is chosen.
@@ -126,7 +125,7 @@ public final class Session {
     public var selected: Item? { items.first { $0.id == selection } }
 
     /// The size the selected photo would come out at.
-    public var resultSize: (width: Int, height: Int)? {
+    public var resultSize: PixelSize? {
         selected.map { size.pixels(width: $0.width, height: $0.height, isPro: isPro) }
     }
 
@@ -139,8 +138,8 @@ public final class Session {
 
     /// About how many seconds restoring the selected photo with the chosen model will take.
     public var estimatedSeconds: Double? {
-        guard let item = selected else { return nil }
-        return Double(model.tileCount(width: item.width, height: item.height)) * Speed.secondsPerTile(model)
+        guard let item = selected, let size = resultSize else { return nil }
+        return Double(model.tileCount(from: item.pixels, to: size)) * Speed.secondsPerTile(model)
     }
 
     private let engine: any Upscaling
@@ -169,13 +168,12 @@ public final class Session {
                 unreadable.append(url.lastPathComponent)
             }
         }
-        if !unreadable.isEmpty { message = "Couldn't open \(unreadable.joined(separator: ", "))." }
+        if !unreadable.isEmpty { message = String(localized: "Couldn't open \(unreadable.joined(separator: ", ")).") }
     }
 
     public func restoreSelected() {
         guard !isWorking, let item = selected else { return }
-        let (model, creativity, size) = (model, creativity, size)
-        let isLimited = isSizeLimited
+        let (model, creativity) = (model, creativity)
         let target = size.pixels(width: item.width, height: item.height, isPro: isPro)
         begin(item, .restoring)
         task = Task {
@@ -183,21 +181,18 @@ public final class Session {
             do {
                 let photo = try await item.load()
                 let clock = SuspendingClock(), start = clock.now
-                let result = try await engine.upscale(photo.image, model: model, creativity: creativity) { done, total in
+                let result = try await engine.upscale(photo.image, to: target, model: model, creativity: creativity) { done, total in
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
                 } refining: { redoing in
                     Task { @MainActor in item.isRefining = redoing && item.activity != nil }
                 }
-                // The models work at 4×; bring that to the size asked for.
-                let sized = result.resized(width: target.width, height: target.height)
-                item.result = sized
-                item.after = try photo.makeCGImage(sized)
-                item.full = isLimited ? (result, size) : nil
+                item.result = result
+                item.after = try photo.makeCGImage(result)
                 item.restoredWith = model.name
                 // What this Mac really takes, for the next estimate.
-                Speed.learn(model, tiles: model.tileCount(width: item.width, height: item.height), took: clock.now - start)
+                Speed.learn(model, tiles: model.tileCount(from: item.pixels, to: target), took: clock.now - start)
                 item.isAdjusting = false
             } catch is CancellationError {
             } catch {
@@ -216,13 +211,17 @@ public final class Session {
     public func preview(area: CGRect) {
         guard !isWorking, let item = selected else { return }
         let (model, creativity) = (model, creativity)
+        // At the scale the whole photo would be restored at, so that the area shows what it would become.
+        let whole = size.pixels(width: item.width, height: item.height, isPro: isPro)
+        let target = PixelSize(width: max(1, Int(area.width) * whole.width / item.width),
+                               height: max(1, Int(area.height) * whole.height / item.height))
         begin(item, .previewing)
         item.previewArea = area
         task = Task {
             defer { end(item) }
             do {
                 let photo = try await item.load()
-                let result = try await engine.upscale(photo.image.cropped(to: area), model: model, creativity: creativity) { done, total in
+                let result = try await engine.upscale(photo.image.cropped(to: area), to: target, model: model, creativity: creativity) { done, total in
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
@@ -234,21 +233,6 @@ public final class Session {
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription
-            }
-        }
-    }
-
-    /// Pro was just bought: what the free version made smaller comes out at the size asked for.
-    private func enlargeLimited() {
-        let limited = items.filter { $0.full != nil }
-        guard !limited.isEmpty else { return }
-        Task {
-            for item in limited {
-                guard let full = item.full, let photo = try? await item.load() else { continue }
-                let target = full.size.pixels(width: item.width, height: item.height, isPro: true)
-                let sized = await Task.detached { full.image.resized(width: target.width, height: target.height) }.value
-                guard item.full != nil, let after = try? photo.makeCGImage(sized) else { continue }
-                (item.result, item.after, item.full) = (sized, after, nil)
             }
         }
     }
@@ -297,7 +281,7 @@ public final class Session {
         guard let result = item.result else { return }
         do {
             guard url.standardizedFileURL != item.url.standardizedFileURL else {
-                message = "Choose another name: the original is never replaced."
+                message = String(localized: "Choose another name: the original is never replaced.")
                 return
             }
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
@@ -305,7 +289,7 @@ public final class Session {
             try Photo(contentsOf: item.url).write(result, to: url, options: ExportOptions(type: type, quality: exportQuality,
                                                                          keepsMetadata: keepsMetadata, deepColour: exportDeepColour))
         } catch {
-            message = "Couldn't export \(item.name)."
+            message = String(localized: "Couldn't export \(item.name).")
         }
     }
 }

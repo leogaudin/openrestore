@@ -99,12 +99,12 @@ public final class FolderRun {
         guard !isRunning else { return }
         let found = Self.photos(in: source)
         guard !found.isEmpty else {
-            message = "There are no photos in \(source.lastPathComponent)."
+            message = String(localized: "There are no photos in \(source.lastPathComponent).")
             return
         }
         jobs = []
         name = source.lastPathComponent
-        plan = Plan(source: source, destination: source.appending(path: "Restored", directoryHint: .isDirectory),
+        plan = Plan(source: source, destination: source.appending(path: String(localized: "Restored"), directoryHint: .isDirectory),
                     photos: found)
     }
 
@@ -113,8 +113,11 @@ public final class FolderRun {
     }
 
     /// About how many seconds the planned photos will take with this model.
-    public func estimatedSeconds(model: Model) -> Double {
-        let tiles = plan?.photos.reduce(0) { $0 + model.tileCount(width: $1.width, height: $1.height) } ?? 0
+    public func estimatedSeconds(model: Model, size: OutputSize) -> Double {
+        let tiles = plan?.photos.reduce(0) { total, photo in
+            total + model.tileCount(from: PixelSize(width: photo.width, height: photo.height),
+                                    to: size.pixels(width: photo.width, height: photo.height, isPro: true))
+        } ?? 0
         return Double(tiles) * Speed.secondsPerTile(model)
     }
 
@@ -126,7 +129,7 @@ public final class FolderRun {
             let size = settings.size.pixels(width: photo.width, height: photo.height, isPro: true)
             return total + Int64(size.width) * Int64(size.height) * depth
         }
-        if let shortfall = Disk.shortfall(of: bytes, free: freeSpace(plan.destination), for: "the restored photos") {
+        if let shortfall = Disk.shortfall(of: bytes, free: freeSpace(plan.destination), for: String(localized: "the restored photos")) {
             message = shortfall
             return
         }
@@ -155,7 +158,7 @@ public final class FolderRun {
             self.plan = nil
             resume()
         } catch {
-            message = "Couldn't write to \(plan.destination.lastPathComponent)."
+            message = String(localized: "Couldn't write to \(plan.destination.lastPathComponent).")
         }
     }
 
@@ -198,7 +201,7 @@ public final class FolderRun {
                     }
                 }
             } catch {
-                message = "Couldn't save the folder's progress: \(error.localizedDescription)"
+                message = String(localized: "Couldn't save the folder's progress: \(error.localizedDescription)")
             }
             await show(queue)
             isRunning = false
@@ -246,7 +249,7 @@ public final class FolderRun {
 
     /// "name restored.ext", numbered when something already has that name. Nothing is ever replaced.
     private static func freeName(for source: URL, type: UTType, in folder: URL, taken: inout Set<String>) -> URL {
-        let base = source.deletingPathExtension().lastPathComponent + " restored"
+        let base = String(localized: "\(source.deletingPathExtension().lastPathComponent) restored")
         let ext = ExportOptions.fileExtension(for: type, original: source)
         var name = "\(base).\(ext)", number = 1
         while taken.contains(name.lowercased())
@@ -265,12 +268,12 @@ public final class FolderRun {
         let target = settings.size.pixels(width: photo.image.width, height: photo.image.height, isPro: true)
         // A clock that stops while the Mac sleeps.
         let clock = SuspendingClock(), start = clock.now
-        let result = try await engine.upscale(photo.image, model: model, creativity: settings.creativity,
+        let result = try await engine.upscale(photo.image, to: target, model: model, creativity: settings.creativity,
                                               progress: progress, refining: { _ in })
-        Speed.learn(model, tiles: model.tileCount(width: photo.image.width, height: photo.image.height),
-                    took: clock.now - start)
+        let source = PixelSize(width: photo.image.width, height: photo.image.height)
+        Speed.learn(model, tiles: model.tileCount(from: source, to: target), took: clock.now - start)
         let type = settings.type.flatMap { UTType($0) } ?? photo.outputType
-        try photo.write(result.resized(width: target.width, height: target.height), to: job.destination,
+        try photo.write(result, to: job.destination,
                         options: ExportOptions(type: type, quality: settings.quality,
                                                keepsMetadata: settings.keepsMetadata, deepColour: settings.deepColour))
     }

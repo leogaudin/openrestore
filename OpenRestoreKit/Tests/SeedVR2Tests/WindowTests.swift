@@ -22,8 +22,9 @@ import Pipeline
     @Test func enlargingKeepsAFlatPictureFlatAndTheRightSize() {
         var image = RGBImage(width: 7, height: 5)
         for i in image.pixels.indices { image.pixels[i] = 0.5 }
-        let big = Resize.enlarge(image, by: 4)
-        #expect(big.width == 28 && big.height == 20)
+        let big = Enlargement(of: image, to: PixelSize(width: image.width * 4, height: image.height * 4), filter: .pillow)
+            .tile(left: 0, top: 0, side: image.width * 4)
+        #expect(big.width == 28 && big.height == 28)
         #expect(big.pixels.allSatisfy { abs($0 - 0.5) < 1 / 255 })
     }
 }

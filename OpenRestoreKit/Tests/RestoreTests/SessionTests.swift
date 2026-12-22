@@ -7,12 +7,12 @@ import UniformTypeIdentifiers
 @testable import Restore
 
 private struct Doubler: Upscaling {
-    func upscale(_ image: RGBImage, model: Model, creativity: Int,
+    func upscale(_ image: RGBImage, to size: PixelSize, model: Model, creativity: Int,
                  progress: @escaping @Sendable (Int, Int) -> Void,
                  refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage {
-        try Tiler(tileSize: 16, scale: 2).upscale(image, progress: progress) { tile in
-            tile.resized(width: 32, height: 32)
-        }
+        let big = Enlargement(of: image, to: size, filter: .torch)
+        return try Tiler(tileSize: 256, scale: 1).upscale(size, cut: { big.tile(left: $0, top: $1, side: 256) },
+                                                         progress: progress) { $0 }
     }
 }
 
@@ -88,7 +88,7 @@ private func picture(in folder: URL) throws -> URL {
 }
 
 private struct Failing: Upscaling {
-    func upscale(_ image: RGBImage, model: Model, creativity: Int,
+    func upscale(_ image: RGBImage, to size: PixelSize, model: Model, creativity: Int,
                  progress: @escaping @Sendable (Int, Int) -> Void,
                  refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage {
         throw MissingModel(name: model.name)
@@ -131,7 +131,7 @@ private struct Failing: Upscaling {
         #expect(face.width == face.height && face.width <= 256)
         session.previewSelected()
         await session.finish()
-        #expect(item.preview?.width == Int(face.width) * 2 && item.after == nil)
+        #expect(item.preview?.width == Int(face.width) * 4 && item.after == nil)
     }
 
     @Test func previewsTheAreaDragged() async throws {
@@ -148,7 +148,7 @@ private struct Failing: Upscaling {
         #expect(Int(corner.maxX) == Int(w) && Int(corner.maxY) == Int(h))
         session.preview(area: area)
         await session.finish()
-        #expect(item.previewArea == area && item.showsPreview && item.preview?.width == 96 && !item.isStopping)
+        #expect(item.previewArea == area && item.showsPreview && item.preview?.width == 192 && !item.isStopping)
     }
 
     @Test func exportsInTheFormatChosen() async throws {
@@ -173,7 +173,7 @@ private struct Failing: Upscaling {
         #expect(!ExportOptions.formats.isEmpty && ExportOptions(type: .jpeg).isLossy && !ExportOptions(type: .png).isLossy)
     }
 
-    @Test func freeStopsAtItsLimitAndProLiftsItWithoutRestoringAgain() async throws {
+    @Test func freeStopsAtItsLimitAndProLiftsIt() async throws {
         let wide = folder.appendingPathComponent("wide.png")
         let context = CGContext(data: nil, width: 1000, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -193,10 +193,16 @@ private struct Failing: Upscaling {
         #expect(item.after?.width == 1600)
 
         session.isPro = true
-        for _ in 0..<200 where item.after?.width != 2000 { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(item.after?.width == 2000 && !session.isSizeLimited)
-        session.export(item, to: folder.appendingPathComponent("big.png"))
-        #expect(try Photo(contentsOf: folder.appendingPathComponent("big.png")).image.width == 2000)
+        #expect(!session.isSizeLimited && session.resultSize?.width == 2000)
+    }
+
+    @Test func aBigPhotoTakesNoMoreTilesThanItsResult() {
+        let photo = PixelSize(width: 3148, height: 4616)
+        let size = OutputSize.times(4).pixels(width: photo.width, height: photo.height, isPro: true)
+        #expect(size.height == 7680 && Model.recommended.tileCount(from: photo, to: size) == 70)
+        // True 4× is as it always was.
+        #expect(Model.recommended.tileCount(from: PixelSize(width: 300, height: 398),
+                                            to: PixelSize(width: 1200, height: 1592)) == 4)
     }
 
     @Test func saysSoWhenAPhotoIsGoneByTheTimeItIsRestored() async throws {

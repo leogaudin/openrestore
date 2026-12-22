@@ -82,9 +82,9 @@ final class Purchases {
                 self.unlock()
                 await transaction.finish()
             case .success(.unverified):
-                self.message = "The purchase could not be verified."
+                self.message = String(localized: "The purchase could not be verified.")
             case .pending:
-                self.message = "The purchase is waiting for approval. Pro unlocks by itself once it's approved."
+                self.message = String(localized: "The purchase is waiting for approval. Pro unlocks by itself once it's approved.")
             case .userCancelled: break
             @unknown default: break
             }
@@ -95,7 +95,7 @@ final class Purchases {
         await attempt(.restoring) {
             try await AppStore.sync()
             await self.refresh()
-            if self.step != .unlocked { self.message = "No earlier purchase was found for this Apple Account." }
+            if self.step != .unlocked { self.message = String(localized: "No earlier purchase was found for this Apple Account.") }
         }
     }
 
@@ -127,9 +127,10 @@ struct ProSheet: View {
             if purchases.step == .unlocked { unlocked } else { offer }
         }
         .padding(26)
-        .frame(width: 480)
+        .frame(width: 540)
         .background(Palette.panel)
         .animation(.smooth(duration: 0.25), value: purchases.step)
+        .background(AllowsQuitting())
         .task { await purchases.loadProduct() }
     }
 
@@ -171,7 +172,7 @@ struct ProSheet: View {
                     }
                 }
             } else if let message = purchases.message ?? (purchases.product == nil && !purchases.isLoadingProduct
-                ? "The App Store didn't answer. Check your connection and try again." : nil) {
+                ? String(localized: "The App Store didn't answer. Check your connection and try again.") : nil) {
                 Text(message).font(.system(size: 12)).foregroundStyle(Palette.accent).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
@@ -191,7 +192,7 @@ struct ProSheet: View {
         }
     }
 
-    private func point(_ symbol: String, _ title: String, _ text: String) -> some View {
+    private func point(_ symbol: String, _ title: LocalizedStringResource, _ text: LocalizedStringResource) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(Palette.accent).frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {

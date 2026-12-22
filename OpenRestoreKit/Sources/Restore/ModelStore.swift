@@ -8,8 +8,8 @@ public enum DownloadError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .server(let code): "The download server answered \(code)."
-        case .damaged: "The downloaded file was damaged. Try again."
+        case .server(let code): String(localized: "The download server answered \(code).")
+        case .damaged: String(localized: "The downloaded file was damaged. Try again.")
         }
     }
 }
@@ -80,7 +80,7 @@ public final class ModelStore {
             } catch is CancellationError {
             } catch let error as URLError where error.code == .cancelled {
             } catch {
-                message = "Couldn't download \(model.name): \(error.localizedDescription)"
+                message = String(localized: "Couldn't download \(model.name): \(error.localizedDescription)")
             }
         }
     }

@@ -123,13 +123,13 @@ struct ContentView: View {
             return
         }
         let alert = NSAlert()
-        alert.messageText = "This will take \(Inspector.duration(seconds))"
-        alert.informativeText = "A big photo takes a while with \(session.model.name). Trying one area first takes about a minute and shows what the options will do."
-        alert.addButton(withTitle: "Try an Area First")
-        alert.addButton(withTitle: "Restore Anyway")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "This will take \(Inspector.duration(seconds))")
+        alert.informativeText = String(localized: "A big photo takes a while with \(session.model.name). Trying one area first takes about a minute and shows what the options will do.")
+        alert.addButton(withTitle: String(localized: "Try an Area First"))
+        alert.addButton(withTitle: String(localized: "Restore Anyway"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Don't ask again"
+        alert.suppressionButton?.title = String(localized: "Don't ask again")
         let response = alert.runModal()
         if alert.suppressionButton?.state == .on { skipsWarning = true }
         switch response {
@@ -153,7 +153,7 @@ struct ContentView: View {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
-        panel.prompt = "Choose"
+        panel.prompt = String(localized: "Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         session.folderRun.choose(url)
         if session.folderRun.isShown { session.isViewingFolder = true }
@@ -175,7 +175,7 @@ struct ContentView: View {
 /// A small square button with just a symbol.
 struct IconButton: View {
     let symbol: String
-    let help: String
+    let help: LocalizedStringResource
     var isOn = false
     let action: () -> Void
     @State private var hovering = false
@@ -190,8 +190,8 @@ struct IconButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityLabel(help)
+        .help(Text(help))
+        .accessibilityLabel(Text(help))
     }
 }
 
@@ -418,7 +418,7 @@ private struct Sidebar: View {
             Image(systemName: "folder").font(.system(size: 17)).frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 3) {
                 Text(run.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
-                Text(run.plan.map { FolderView.photos($0.photos.count) } ?? "\(run.done) of \(run.jobs.count) restored")
+                Text(run.plan.map { FolderView.photos($0.photos.count) } ?? String(localized: "\(run.done) of \(run.jobs.count) restored"))
                     .font(.mono(11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

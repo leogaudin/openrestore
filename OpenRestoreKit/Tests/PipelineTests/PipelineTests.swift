@@ -138,6 +138,18 @@ private func doubled(_ image: RGBImage) -> RGBImage {
         #expect(zip(out.pixels, want.pixels).allSatisfy { abs($0 - $1) < 1e-4 })
     }
 
+    @Test(arguments: [Enlargement.Filter.torch, .pillow])
+    func tilesOfAnEnlargementAreCutFromTheWhole(filter: Enlargement.Filter) {
+        var image = RGBImage(width: 30, height: 20)
+        for i in image.pixels.indices { image.pixels[i] = Float((i * 37) % 101) / 100 }
+        let big = Enlargement(of: image, to: PixelSize(width: 50, height: 33), filter: filter)
+        let whole = big.tile(left: 0, top: 0, side: 50), part = big.tile(left: 20, top: 9, side: 16)
+        for y in 0..<16 { for x in 0..<16 { #expect(abs(part[x, y, 1] - whole[20 + x, 9 + y, 1]) < 1e-5) } }
+        // The same size changes nothing, and past the edge the last pixels repeat.
+        let same = Enlargement(of: image, to: PixelSize(width: 30, height: 20), filter: filter).tile(left: 0, top: 0, side: 32)
+        #expect(abs(same[7, 5, 0] - image[7, 5, 0]) < 0.003 && same[31, 31, 2] == same[29, 19, 2])
+    }
+
     @Test(arguments: [(5, 3), (41, 23)])
     func threePassesGiveTheSameAsOne(size: (Int, Int)) throws {
         var image = RGBImage(width: size.0, height: size.1)
@@ -145,14 +157,18 @@ private func doubled(_ image: RGBImage) -> RGBImage {
         let tiler = Tiler(tileSize: 16, scale: 2)
         var order = [String]()
         var last = 0
-        let out = try tiler.upscale(image, progress: { done, total in
+        let want = try tiler.upscale(image, model: doubled)
+        let whole = Enlargement(of: image, to: PixelSize(width: size.0, height: size.1), filter: .torch)
+        let out = try tiler.upscale(whole.size, progress: { done, total in
             #expect(done >= last && done <= total)
             last = done
-        }, prepare: { tile -> RGBImage in order.append("prepare"); return tile },
+        }, prepare: { left, top -> RGBImage in
+            order.append("prepare")
+            return whole.tile(left: left, top: top, side: 16)
+        },
            process: { order.append("process"); return $0 },
            finish: { order.append("finish"); return doubled($0) })
-        let want = try tiler.upscale(image, model: doubled)
-        #expect(out == want)
+        #expect(zip(out.pixels, want.pixels).allSatisfy { abs($0 - $1) < 1e-4 })
         // Every tile goes through each pass before the next pass starts.
         let n = tiler.tileCount(width: size.0, height: size.1)
         #expect(order == Array(repeating: "prepare", count: n) + Array(repeating: "process", count: n)
@@ -227,11 +243,11 @@ private func doubled(_ image: RGBImage) -> RGBImage {
     ])
     func keepsTheShape(size: OutputSize, isPro: Bool, width: Int, height: Int) {
         let result = size.pixels(width: 300, height: 400, isPro: isPro)
-        #expect(result == (width, height))
+        #expect(result == PixelSize(width: width, height: height))
     }
 
     @Test func largeResultsStopAtTheLimit() {
-        #expect(OutputSize.times(4).pixels(width: 4000, height: 3000, isPro: true) == (7680, 5760))
+        #expect(OutputSize.times(4).pixels(width: 4000, height: 3000, isPro: true) == PixelSize(width: 7680, height: 5760))
     }
 
     @Test func resizingKeepsColourAndPlace() {

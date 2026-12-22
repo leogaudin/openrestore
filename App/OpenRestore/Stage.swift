@@ -159,10 +159,9 @@ private struct WorkingView: View {
         let progress = item.progress ?? 0
         var text = "\(session.model.name) · \(Duration.seconds(Int(elapsed)).formatted(.time(pattern: .minuteSecond)))"
         if item.isRefining {
-            text += " · redoing a grainy part, a few minutes more"
+            text += " · " + String(localized: "redoing a grainy part, a few minutes more")
         } else if !isArea, progress > 0.04, elapsed > 10 {
-            let left = Int((elapsed * (1 - progress) / progress / 60).rounded(.up))
-            text += " · about \(max(left, 1)) min left"
+            text += " · " + String(localized: "\(Inspector.duration(max(elapsed * (1 - progress) / progress, 60))) left")
         }
         return text
     }
@@ -172,7 +171,7 @@ private struct WorkingView: View {
 /// Something to read while waiting, changing every few seconds.
 private struct Tips: View {
     let startedAt: Date?
-    private static let all = [
+    private static let all: [LocalizedStringResource] = [
         "Your photo never leaves this Mac.",
         "The original file is never changed. The restored photo is a new one.",
         "Faces are the hardest part. The model rebuilds eyes, skin and hair from the little detail it can see.",
@@ -254,6 +253,7 @@ struct ModelSheet: View {
             .padding(18)
         }
         .frame(width: 520, height: 560)
+        .background(AllowsQuitting())
     }
 }
 

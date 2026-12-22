@@ -48,22 +48,22 @@ struct FolderView: View {
     }
 
     private var title: String {
-        if let plan = run.plan { return "\(FolderView.photos(plan.photos.count)) in \(plan.source.lastPathComponent)" }
-        if run.isStopping { return "Stopping…" }
-        if run.isRunning { return "Restoring \(min(run.done + run.failed + 1, run.jobs.count)) of \(run.jobs.count)" }
-        if run.waiting > 0 { return "Stopped with \(run.waiting) to go" }
-        return run.failed > 0 ? "\(run.done) restored, \(run.failed) couldn't be" : run.done == 1 ? "1 photo restored" : "All \(run.done) photos restored"
+        if let plan = run.plan { return String(localized: "\(FolderView.photos(plan.photos.count)) in \(plan.source.lastPathComponent)") }
+        if run.isStopping { return String(localized: "Stopping…") }
+        if run.isRunning { return String(localized: "Restoring \(min(run.done + run.failed + 1, run.jobs.count)) of \(run.jobs.count)") }
+        if run.waiting > 0 { return String(localized: "Stopped with \(run.waiting) to go") }
+        return run.failed > 0 ? String(localized: "\(run.done) restored, \(run.failed) couldn't be") : run.done == 1 ? String(localized: "1 photo restored") : String(localized: "All \(run.done) photos restored")
     }
 
     private var subtitle: String {
         if run.plan != nil {
-            return "\(session.model.name) · \(Inspector.duration(run.estimatedSeconds(model: session.model))) in all"
+            return session.model.name + " · " + String(localized: "\(Inspector.duration(run.estimatedSeconds(model: session.model, size: session.size))) in all")
         }
-        if run.isRunning { return "Keep OpenRestore open: the Mac stays awake until it's done." }
-        return [run.modelName, "\(run.done) of \(run.jobs.count) done"].compactMap { $0 }.joined(separator: " · ")
+        if run.isRunning { return String(localized: "Keep OpenRestore open: the Mac stays awake until it's done.") }
+        return [run.modelName, String(localized: "\(run.done) of \(run.jobs.count) done")].compactMap { $0 }.joined(separator: " · ")
     }
 
-    static func photos(_ count: Int) -> String { count == 1 ? "1 photo" : "\(count) photos" }
+    static func photos(_ count: Int) -> String { count == 1 ? String(localized: "1 photo") : String(localized: "\(count) photos") }
 
     private var overall: Double {
         (Double(run.done + run.failed) + run.progress) / Double(max(run.jobs.count, 1))
@@ -71,9 +71,9 @@ struct FolderView: View {
 
     private func status(_ job: FolderQueue.Job) -> String {
         switch job.state {
-        case .waiting: "Waiting"
+        case .waiting: String(localized: "Waiting")
         case .running: run.progress.formatted(.percent.precision(.fractionLength(0)))
-        case .done: "Restored"
+        case .done: String(localized: "Restored")
         case .failed(let why): why
         }
     }
@@ -98,7 +98,7 @@ struct FolderView: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.directoryURL = run.plan?.source
-        panel.prompt = "Save Here"
+        panel.prompt = String(localized: "Save Here")
         if panel.runModal() == .OK, let url = panel.url { run.choose(destination: url) }
     }
 }

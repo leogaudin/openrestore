@@ -5,7 +5,13 @@ import SwiftUI
 enum Appearance: String, CaseIterable, Identifiable {
     case system, light, dark
     var id: Self { self }
-    var title: String { rawValue.capitalized }
+    var title: LocalizedStringResource {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
     var scheme: ColorScheme? {
         switch self {
         case .system: nil

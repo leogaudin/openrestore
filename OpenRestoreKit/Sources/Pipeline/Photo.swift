@@ -10,9 +10,9 @@ public enum PhotoError: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .unreadable: "The photo couldn't be read. It may have been moved or changed."
-        case .unwritable: "The photo couldn't be written."
-        case .alreadyExists: "A file with that name is already there."
+        case .unreadable: String(localized: "The photo couldn't be read. It may have been moved or changed.")
+        case .unwritable: String(localized: "The photo couldn't be written.")
+        case .alreadyExists: String(localized: "A file with that name is already there.")
         }
     }
 }
@@ -108,11 +108,15 @@ public struct Photo: @unchecked Sendable {
 
     /// `pixels` in this photo's colour space, for showing or writing.
     public func makeCGImage(_ result: RGBImage, deep: Bool? = nil) throws -> CGImage {
-        var rgba = [Float](repeating: 1, count: result.width * result.height * 4)
-        for i in 0..<(result.width * result.height) {
-            for c in 0..<3 { rgba[i * 4 + c] = min(max(result.pixels[i * 3 + c], 0), 1) }
+        let count = result.width * result.height
+        var data = Data(count: count * 4 * MemoryLayout<Float>.size)
+        data.withUnsafeMutableBytes { bytes in
+            let rgba = bytes.bindMemory(to: Float.self)
+            for i in 0..<count {
+                for c in 0..<3 { rgba[i * 4 + c] = min(max(result.pixels[i * 3 + c], 0), 1) }
+                rgba[i * 4 + 3] = 1
+            }
         }
-        let data = rgba.withUnsafeBytes { Data($0) }
         guard let provider = CGDataProvider(data: data as CFData),
               let floats = CGImage(width: result.width, height: result.height, bitsPerComponent: 32,
                                    bitsPerPixel: 128, bytesPerRow: result.width * 16, space: workingSpace,

@@ -19,6 +19,6 @@ public enum Disk {
     static func shortfall(of bytes: Int64, free: Int64?, for what: String) -> String? {
         guard let free, free < bytes + margin else { return nil }
         let missing = (bytes + margin - free).formatted(.byteCount(style: .file))
-        return "Not enough room for \(what). Free about \(missing) and try again."
+        return String(localized: "Not enough room for \(what). Free about \(missing) and try again.")
     }
 }
