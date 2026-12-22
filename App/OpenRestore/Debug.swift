@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 ///     OpenRestore -debugPhoto <file> -debugStage prepare|selecting|area|working|review
 ///                 -debugFolder <folder> -debugRunning YES, or -debugStart YES -debugModel <id> to really run it
 ///                 -debugResume YES to show the folder run left unfinished
+///                 -debugResult <file> for the restored photo to review, -debugDestination <folder> to show
+///                 -debugActive YES to bring the window forward for the picture
 ///                 -debugSnapshot <name> -debugSize 1280x800 -debugZoom 3 -debugModel <id>
 ///                 -debugFree YES to start without Pro, -debugOffer YES for its screen -appearance dark|light
 ///
@@ -28,7 +30,7 @@ enum Debug {
             }
         }
         if let name = defaults.string(forKey: "debugStage"), let stage = Session.DebugStage(rawValue: name) {
-            session.debugShow(stage)
+            session.debugShow(stage, result: defaults.string(forKey: "debugResult").map { URL(fileURLWithPath: $0) })
         }
         if let id = defaults.string(forKey: "debugModel"), let model = Model.all.first(where: { $0.id == id }) {
             session.model = model
@@ -38,6 +40,7 @@ enum Debug {
         if let folder = defaults.string(forKey: "debugFolder") {
             session.folderRun.choose(URL(fileURLWithPath: folder))
             session.isViewingFolder = true
+            if let path = defaults.string(forKey: "debugDestination") { session.folderRun.choose(destination: URL(fileURLWithPath: path)) }
             if defaults.bool(forKey: "debugRunning") { session.folderRun.debugRunning() }
             if defaults.bool(forKey: "debugStart") {
                 await session.folderRun.start(session.folderSettings)
@@ -50,6 +53,7 @@ enum Debug {
             zoom.set(level)
         }
         guard let name = defaults.string(forKey: "debugSnapshot") else { return }
+        if defaults.bool(forKey: "debugActive") { NSApp.activate(ignoringOtherApps: true) }
         try? await Task.sleep(for: .milliseconds(1800))
         snapshot(to: name)
         NSApp.terminate(nil)

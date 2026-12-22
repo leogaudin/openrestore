@@ -51,8 +51,8 @@ private struct PrepareView: View {
                         Text("Not what you hoped for? Change the options on the right and try again.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    Button("Try Another Area") { item.showsPreview = false; item.selection = nil; item.isChoosingArea = true }
-                    Button("Back to the Photo") { item.showsPreview = false }
+                    Button("Try Another Area") { item.showsPreview = false; item.selection = nil; item.isChoosingArea = true }.buttonStyle(Secondary())
+                    Button("Back to the Photo") { item.showsPreview = false }.buttonStyle(Secondary())
                     Button("Restore the Whole Photo") { item.showsPreview = false; session.restoreSelected() }
                         .buttonStyle(Primary()).disabled(!installed)
                 }
@@ -62,7 +62,7 @@ private struct PrepareView: View {
                     FloatingBar {
                         Text(item.selection == nil ? "Drag on the photo to choose an area" : "Restore only this area to judge the options")
                             .font(.callout)
-                        Button("Cancel") { item.selection = nil; item.isChoosingArea = false }
+                        Button("Cancel") { item.selection = nil; item.isChoosingArea = false }.buttonStyle(Secondary())
                         Button("Restore This Area") { item.selection.map(session.preview(area:)) }
                             .buttonStyle(Primary()).disabled(item.selection == nil || !installed)
                     }

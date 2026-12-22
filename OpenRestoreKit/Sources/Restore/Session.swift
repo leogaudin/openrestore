@@ -315,11 +315,13 @@ public final class Session {
 extension Session {
     public enum DebugStage: String { case prepare, selecting, area, working, review }
 
-    public func debugShow(_ stage: DebugStage) {
+    /// `result` is a real restoration to review; without one the original is only enlarged.
+    public func debugShow(_ stage: DebugStage, result: URL? = nil) {
         guard let item = selected else { return }
         guard let photo = try? Photo(contentsOf: item.url) else { return }
         let image = photo.image
-        let big = image.resized(width: image.width * 2, height: image.height * 2)
+        let big = result.flatMap { try? Photo(contentsOf: $0).image }
+            ?? image.resized(width: image.width * 2, height: image.height * 2)
         switch stage {
         case .prepare: break
         case .selecting:
