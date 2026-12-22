@@ -15,6 +15,8 @@ struct FolderView: View {
                 Text(subtitle).font(.mono(12)).foregroundStyle(.secondary)
                 if run.isRunning {
                     ProgressView(value: overall).animation(.smooth, value: overall).padding(.top, 6)
+                    Text("Keep OpenRestore open: the Mac stays awake until it's done.")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
             }
             if let folder = run.plan?.destination ?? run.destination {
@@ -59,7 +61,10 @@ struct FolderView: View {
         if run.plan != nil {
             return session.model.name + " · " + String(localized: "\(Inspector.duration(run.estimatedSeconds(model: session.model, size: session.size))) in all")
         }
-        if run.isRunning { return String(localized: "Keep OpenRestore open: the Mac stays awake until it's done.") }
+        if run.isRunning {
+            let left = run.secondsLeft.map { String(localized: "\(Inspector.duration($0)) left") }
+            return [run.modelName, left].compactMap { $0 }.joined(separator: " · ")
+        }
         return [run.modelName, String(localized: "\(run.done) of \(run.jobs.count) done")].compactMap { $0 }.joined(separator: " · ")
     }
 

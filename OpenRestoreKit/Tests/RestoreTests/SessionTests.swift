@@ -47,8 +47,9 @@ private func picture(in folder: URL) throws -> URL {
         try Data("kept".utf8).write(to: out.appendingPathComponent("old restored.png"))
 
         await run.start(session.folderSettings)
+        #expect(run.secondsLeft ?? 0 > 0)
         await run.finish()
-        #expect(run.done == 1 && run.failed == 0 && !run.isRunning)
+        #expect(run.done == 1 && run.failed == 0 && !run.isRunning && run.secondsLeft == nil)
         #expect(try Data(contentsOf: out.appendingPathComponent("old restored.png")) == Data("kept".utf8))
         #expect(try Photo(contentsOf: out.appendingPathComponent("old restored 2.png")).image.width == 40)
     }

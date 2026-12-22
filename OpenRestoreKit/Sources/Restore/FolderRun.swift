@@ -63,6 +63,8 @@ public final class FolderRun {
     /// The name of the model a started run uses, which is not necessarily the one chosen since.
     public var modelName: String? { Model.all.first { $0.id == settings?.model }?.name }
 
+    /// How many tiles each photo of the run takes, for the time left.
+    private var tiles: [URL: Int] = [:]
     private var queue: FolderQueue?
     private var settings: Settings?
     private var task: Task<Void, Never>?
@@ -83,15 +85,17 @@ public final class FolderRun {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil,
                                                                   options: .skipsHiddenFiles)) ?? []
         return files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            .compactMap { url in
-                guard UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
-                      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-                      let width = properties[kCGImagePropertyPixelWidth] as? Int,
-                      let height = properties[kCGImagePropertyPixelHeight] as? Int
-                else { return nil }
-                return Plan.Entry(url: url, width: width, height: height)
-            }
+            .filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
+            .compactMap(entry)
+    }
+
+    private static func entry(_ url: URL) -> Plan.Entry? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        return Plan.Entry(url: url, width: width, height: height)
     }
 
     /// Looks into a folder. Results go to a "Restored" folder inside it unless another is chosen.
@@ -119,6 +123,20 @@ public final class FolderRun {
                                     to: size.pixels(width: photo.width, height: photo.height, isPro: true))
         } ?? 0
         return Double(tiles) * Speed.secondsPerTile(model)
+    }
+
+    /// About how many seconds the run going on still needs; nil when nothing is running.
+    public var secondsLeft: Double? {
+        guard isRunning, let model = Model.all.first(where: { $0.id == settings?.model }) else { return nil }
+        let left = jobs.reduce(0.0) { total, job in
+            let count = Double(tiles[job.source] ?? 0)
+            switch job.state {
+            case .waiting: return total + count
+            case .running: return total + count * (1 - progress)
+            case .done, .failed: return total
+            }
+        }
+        return left * Speed.secondsPerTile(model)
     }
 
     public func start(_ settings: Settings) async {
@@ -185,6 +203,11 @@ public final class FolderRun {
     public func resume() {
         guard !isRunning, let queue, let settings,
               let model = Model.all.first(where: { $0.id == settings.model }) else { return }
+        for photo in jobs.compactMap({ Self.entry($0.source) }) {
+            tiles[photo.url] = model.tileCount(
+                from: PixelSize(width: photo.width, height: photo.height),
+                to: settings.size.pixels(width: photo.width, height: photo.height, isPro: true))
+        }
         isRunning = true
         isStopping = false
         task = Task {
@@ -288,6 +311,8 @@ extension FolderRun {
             FolderQueue.Job.debug(entry.url, state: index < 2 ? .done : index == 2 ? .running : .waiting)
         }
         destination = plan.destination
+        settings = Settings(model: Model.recommended.id, creativity: 0, size: .times(4), quality: 0.95, keepsMetadata: true)
+        for photo in plan.photos { tiles[photo.url] = 24 }
         self.plan = nil
         isRunning = true
         progress = 0.6
