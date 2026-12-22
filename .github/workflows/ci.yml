@@ -17,7 +17,8 @@ concurrency:
 jobs:
   mac:
     name: Test and build
-    runs-on: macos-latest
+    # Xcode 27: an older `swift test` doesn't compile the GPU shaders MLX needs.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
