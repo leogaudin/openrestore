@@ -5,6 +5,12 @@ options:
   bundleIdPrefix: org.leogaudin
   deploymentTarget:
     macOS: "15.0"
+# Debug and Release are the builds from source, with everything unlocked. AppStore is Release plus the APPSTORE
+# flag: the build that is uploaded, which starts free and sells Pro.
+configs:
+  Debug: debug
+  Release: release
+  AppStore: release
 settings:
   base:
     MARKETING_VERSION: 0.1.0
@@ -16,6 +22,17 @@ settings:
 packages:
   OpenRestoreKit:
     path: ../OpenRestoreKit
+schemes:
+  OpenRestore:
+    build:
+      targets:
+        OpenRestore: all
+    run:
+      config: Debug
+      # Purchases can be tried in Xcode, with a test price, without App Store Connect.
+      storeKitConfiguration: Pro.storekit
+    archive:
+      config: AppStore
 targets:
   OpenRestore:
     type: application
@@ -30,6 +47,7 @@ targets:
         CFBundleDisplayName: OpenRestore
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.photography
         CFBundleDocumentTypes:
           - CFBundleTypeName: Photo
@@ -47,3 +65,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.leogaudin.openrestore
         ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        AppStore:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE

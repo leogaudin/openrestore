@@ -32,6 +32,7 @@ final class ZoomState {
 struct ContentView: View {
     @Bindable var session: Session
     @Bindable var store: ModelStore
+    @Bindable var purchases: Purchases
     @State private var isAdding = false
     @State private var isTargeted = false
     @State private var showsSidebar = true
@@ -54,7 +55,7 @@ struct ContentView: View {
             }
             VStack(spacing: 0) {
                 TopBar(session: session, store: store, zoom: zoom, showsSidebar: $showsSidebar, showsInspector: $showsInspector,
-                       restore: requestRestore, export: export)
+                       restore: requestRestore, export: export, resumeFolder: resumeFolder)
                 Rectangle().fill(Palette.hairline).frame(height: 1)
                 ZStack {
                     Canvas()
@@ -76,7 +77,7 @@ struct ContentView: View {
             }
             if inspectorVisible {
                 Rectangle().fill(Palette.hairline).frame(width: 1)
-                Inspector(session: session, store: store)
+                Inspector(session: session, store: store, offerPro: { purchases.isOffering = true })
                     .frame(width: 292)
                     .transition(.move(edge: .trailing))
             }
@@ -102,13 +103,15 @@ struct ContentView: View {
             get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {}
         .alert(session.folderRun.message ?? "", isPresented: Binding(
             get: { session.folderRun.message != nil }, set: { if !$0 { session.folderRun.message = nil } })) {}
+        .sheet(isPresented: $purchases.isOffering) { ProSheet(purchases: purchases) }
+        .task { await purchases.start { session.isPro = $0 } }
         // A folder left unfinished comes back, waiting to be resumed.
         .task {
             await session.folderRun.restoreSaved()
             if session.folderRun.isShown { session.isViewingFolder = true }
         }
         #if DEBUG
-        .task { await Debug.run(session: session, zoom: zoom) }
+        .task { await Debug.run(session: session, zoom: zoom, purchases: purchases) }
         #endif
     }
 
@@ -136,7 +139,13 @@ struct ContentView: View {
         }
     }
 
+    private func resumeFolder() {
+        guard session.isPro else { return purchases.isOffering = true }
+        session.folderRun.resume()
+    }
+
     private func chooseFolder() {
+        guard session.isPro else { return purchases.isOffering = true }
         guard !session.folderRun.isRunning else {
             session.isViewingFolder = true
             return
@@ -194,6 +203,7 @@ private struct TopBar: View {
     @Binding var showsInspector: Bool
     let restore: () -> Void
     let export: () -> Void
+    let resumeFolder: () -> Void
 
     private var installed: Bool { store.installed.contains(session.model.id) }
 
@@ -245,7 +255,7 @@ private struct TopBar: View {
                             .buttonStyle(Secondary())
                     }
                     if run.waiting > 0 || run.failed > 0 {
-                        Button(run.waiting > 0 ? "Resume" : "Try Again", action: run.resume)
+                        Button(run.waiting > 0 ? "Resume" : "Try Again", action: resumeFolder)
                             .buttonStyle(Primary()).disabled(session.isWorking)
                     }
                 }

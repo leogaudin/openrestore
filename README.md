@@ -1,9 +1,55 @@
+<div align="center">
+
+<img src="App/OpenRestore/Assets.xcassets/AppIcon.appiconset/icon-256.png" alt="OpenRestore" width="128" height="128">
+
 # OpenRestore
 
-Restores and enlarges old photos on your Mac. Nothing is uploaded. In development.
+### Restore and enlarge old photos on your Mac. Nothing is uploaded.
 
-- `OpenRestoreKit/`: the logic, as a Swift package. Run `swift test` there.
-- `App/`: the Mac app. Run `xcodegen` there, then open `OpenRestore.xcodeproj`.
-- `bench/`: the model comparisons.
+</div>
 
-Licensed under [AGPL-3.0-only](LICENSE). Contributions also need the [CLA](CLA.md).
+OpenRestore sharpens and enlarges old, small or badly compressed photos up to 4×, with open models that run on your
+Mac. It is in development and not released yet.
+
+- **Private.** Photos never leave the Mac. The internet is used only to download a model.
+- **Compare before you keep.** Slide between the original and the result, or try one area before a long restore.
+- **Whole folders.** Restore every photo of a folder while you do something else. Stop, quit, and carry on later.
+- **Originals are never changed**, and nothing already on disk is replaced.
+- **Your formats.** JPEG, PNG, TIFF and HEIC, up to 16 bits a colour, with the original's metadata and colour profile.
+
+## Models
+
+| Model | Download | Good for |
+|---|---|---|
+| **Kandinsky** (recommended) | 2.4 GB | Faces and fine detail. A Creativity setting goes from closest to the original to more invented detail. |
+| SeedVR2 7B | 5.1 GB | Sharp, natural faces. Slower, and weaker on low-quality photos. 16 GB of memory is better. |
+| Real-ESRGAN | 34 MB | Seconds a photo. Best without faces. |
+
+Kandinsky also comes in two smaller, experimental downloads.
+
+These models redraw detail that the photo no longer holds, so a face can come out slightly different, above all when
+it is only a few pixels wide. They don't remove scratches or dust, and can't rescue a very blurred photo.
+
+## Requirements
+
+An Apple silicon Mac with macOS 15 or later. 8 GB of memory is enough; more is faster.
+
+## Build it
+
+You need Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```sh
+make project   # then open App/OpenRestore.xcodeproj
+make test
+```
+
+A build from source has everything unlocked. The App Store version is free up to 1600 pixels on the long side, one
+photo at a time; Pro, paid once, adds full size and folders.
+
+`OpenRestoreKit` is the logic, as a Swift package, with a command-line tool, `openrestore-cli`. `App` is the Mac app.
+`bench` holds the model comparisons.
+
+## Licence
+
+[AGPL-3.0-only](LICENSE). Contributions also need the [CLA](CLA.md). The models have licences of their own, on their
+pages. [Privacy policy](PRIVACY.md).

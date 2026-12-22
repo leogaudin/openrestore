@@ -1,0 +1,33 @@
+{
+  "identifier" : "7B2D41F0",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "49.99",
+      "familyShareable" : false,
+      "internalID" : "6750000001",
+      "localizations" : [
+        {
+          "description" : "Full size up to 7680 pixels, and whole folders.",
+          "displayName" : "OpenRestore Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "org.leogaudin.openrestore.pro",
+      "referenceName" : "OpenRestore Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

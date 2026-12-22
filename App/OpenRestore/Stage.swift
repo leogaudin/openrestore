@@ -281,6 +281,9 @@ private struct Card: View {
                             }
                         }
                         Text(model.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                        if let advice = model.memoryAdvice() {
+                            Text(advice).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                        }
                         Text(model.bytes, format: .byteCount(style: .file)).font(.mono(11)).foregroundStyle(.tertiary)
                         if let progress = store.progress[model.id] { ProgressView(value: progress).padding(.top, 4) }
                     }

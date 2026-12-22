@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 struct Inspector: View {
     @Bindable var session: Session
     let store: ModelStore
+    let offerPro: () -> Void
     @State private var choosing = false
 
     private var installed: Bool { store.installed.contains(session.model.id) }
@@ -47,6 +48,7 @@ struct Inspector: View {
         Group2("Model") {
             Button { choosing = true } label: { PopUpFace(text: session.model.name) }.buttonStyle(.plain)
             Note(session.model.detail)
+            if let advice = session.model.memoryAdvice() { Note(advice) }
             if !installed, store.progress[session.model.id] == nil {
                 Note("Not downloaded yet · \(session.model.bytes.formatted(.byteCount(style: .file)))")
             }
@@ -64,6 +66,10 @@ struct Inspector: View {
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             if !isFolder, let size = session.resultSize {
                 Row("Output size", "\(size.width)×\(size.height)")
+            }
+            if !isFolder, session.isSizeLimited {
+                Note("The free version stops at 1600 pixels on the long side.")
+                Button("Get Full Size", action: offerPro).buttonStyle(Secondary())
             }
         }
 
@@ -126,17 +132,17 @@ struct Inspector: View {
                         .font(.mono(12, .medium)).frame(width: 40, alignment: .trailing)
                 }
             }
-            if options.supportsSixteenBit {
-                Picker("Colour depth", selection: Binding(
-                    get: { session.exportSixteenBit.map { $0 ? "16" : "8" } ?? "auto" },
-                    set: { session.exportSixteenBit = $0 == "auto" ? nil : $0 == "16" }
+            if options.supportsDeepColour {
+                Picker("Bit depth", selection: Binding(
+                    get: { session.exportDeepColour.map { $0 ? "deep" : "8" } ?? "auto" },
+                    set: { session.exportDeepColour = $0 == "auto" ? nil : $0 == "deep" }
                 )) {
                     Text("Original").tag("auto")
                     Text("8-bit").tag("8")
-                    Text("16-bit").tag("16")
+                    Text("\(options.deepestBits)-bit").tag("deep")
                 }
                 .pickerStyle(.segmented)
-                Note("16 bits keep finer gradients, in a much bigger file.").padding(.top, -8)
+                Note("\(options.deepestBits) bits keep finer gradients, in a bigger file.").padding(.top, -8)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Toggle("Keep metadata", isOn: $session.keepsMetadata).toggleStyle(.switch).tint(Palette.accent)
