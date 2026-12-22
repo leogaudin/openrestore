@@ -48,11 +48,11 @@ struct FolderView: View {
     }
 
     private var title: String {
-        if let plan = run.plan { return "\(plan.photos.count) photos in \(plan.source.lastPathComponent)" }
+        if let plan = run.plan { return "\(FolderView.photos(plan.photos.count)) in \(plan.source.lastPathComponent)" }
         if run.isStopping { return "Stopping…" }
         if run.isRunning { return "Restoring \(min(run.done + run.failed + 1, run.jobs.count)) of \(run.jobs.count)" }
         if run.waiting > 0 { return "Stopped with \(run.waiting) to go" }
-        return run.failed > 0 ? "\(run.done) restored, \(run.failed) couldn't be" : "All \(run.done) restored"
+        return run.failed > 0 ? "\(run.done) restored, \(run.failed) couldn't be" : run.done == 1 ? "1 photo restored" : "All \(run.done) photos restored"
     }
 
     private var subtitle: String {
@@ -62,6 +62,8 @@ struct FolderView: View {
         if run.isRunning { return "The Mac stays awake until it's done. You can quit and carry on later." }
         return [run.modelName, "\(run.done) of \(run.jobs.count) done"].compactMap { $0 }.joined(separator: " · ")
     }
+
+    static func photos(_ count: Int) -> String { count == 1 ? "1 photo" : "\(count) photos" }
 
     private var overall: Double {
         (Double(run.done + run.failed) + run.progress) / Double(max(run.jobs.count, 1))

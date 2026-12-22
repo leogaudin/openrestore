@@ -241,7 +241,7 @@ private struct TopBar: View {
                 Button("Close") { run.close(); session.isViewingFolder = false }.buttonStyle(Secondary())
                 if let plan = run.plan {
                     if installed {
-                        Button("Restore \(plan.photos.count) Photos") {
+                        Button(plan.photos.count == 1 ? "Restore 1 Photo" : "Restore \(plan.photos.count) Photos") {
                             let settings = session.folderSettings
                             Task { await run.start(settings) }
                         }
@@ -418,7 +418,7 @@ private struct Sidebar: View {
             Image(systemName: "folder").font(.system(size: 17)).frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 3) {
                 Text(run.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
-                Text(run.plan.map { "\($0.photos.count) photos" } ?? "\(run.done) of \(run.jobs.count) restored")
+                Text(run.plan.map { FolderView.photos($0.photos.count) } ?? "\(run.done) of \(run.jobs.count) restored")
                     .font(.mono(11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
