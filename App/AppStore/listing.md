@@ -20,6 +20,7 @@ OpenRestore sharpens and enlarges old, small or badly compressed photos, and doe
 
 WHAT YOU GET
 • Faces and fine detail redrawn, up to 4× larger
+• Faded colours put right: takes the pink out of old colour prints, at once
 • A slider between the original and the result, so you can judge for yourself
 • Try one area first, before a long restore
 • A Creativity setting: stay closest to the original, or add more detail
@@ -60,6 +61,7 @@ OpenRestore rend leur netteté aux photos anciennes, petites ou trop compressée
 
 CE QUE VOUS OBTENEZ
 • Des visages et des détails redessinés, jusqu'à 4× plus grands
+• Les couleurs passées corrigées : la dominante rose des vieux tirages disparaît, tout de suite
 • Un curseur entre l'original et le résultat, pour juger par vous-même
 • L'essai d'une zone avant une longue restauration
 • Un réglage de créativité : rester au plus près de l'original, ou ajouter du détail
@@ -100,6 +102,7 @@ OpenRestore devuelve la nitidez a las fotos antiguas, pequeñas o muy comprimida
 
 QUÉ OBTIENES
 • Caras y detalles redibujados, hasta 4× más grandes
+• Colores desvaídos corregidos: quita al instante el tono rosado de las copias antiguas
 • Un deslizador entre el original y el resultado, para que juzgues tú
 • Prueba una zona antes de una restauración larga
 • Un ajuste de creatividad: quedarse lo más cerca del original o añadir más detalle
@@ -140,6 +143,7 @@ OpenRestore macht alte, kleine oder stark komprimierte Fotos wieder scharf und v
 
 DAS BEKOMMST DU
 • Gesichter und feine Details neu gezeichnet, bis zu 4× größer
+• Verblasste Farben korrigieren: Der Rosastich alter Abzüge verschwindet sofort
 • Ein Schieberegler zwischen Original und Ergebnis, damit du selbst urteilen kannst
 • Erst einen Bereich ausprobieren, bevor eine lange Restaurierung startet
 • Eine Kreativitätseinstellung: nah am Original bleiben oder mehr Details ergänzen
@@ -180,6 +184,7 @@ OpenRestore wyostrza i powiększa stare, małe lub mocno skompresowane zdjęcia,
 
 CO DOSTAJESZ
 • Twarze i drobne szczegóły narysowane na nowo, nawet 4× większe
+• Poprawa wyblakłych kolorów: różowy odcień starych odbitek znika od razu
 • Suwak między oryginałem a wynikiem, aby ocenić efekt samodzielnie
 • Próba na jednym fragmencie przed długim odnawianiem
 • Ustawienie kreatywności: jak najbliżej oryginału albo więcej szczegółów

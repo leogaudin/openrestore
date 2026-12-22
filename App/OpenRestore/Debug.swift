@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 ///                 -debugFolder <folder> -debugRunning YES, or -debugStart YES -debugModel <id> to really run it
 ///                 -debugResume YES to show the folder run left unfinished
 ///                 -debugResult <file> for the restored photo to review, -debugDestination <folder> to show
+///                 -debugFading YES to put faded colours right
 ///                 -debugKey r to press ⌘R
 ///                 -debugMenus <name> to write the menus and the window's place
 ///                 -debugActive YES to bring the window forward for the picture
@@ -40,6 +41,11 @@ enum Debug {
         if let type = defaults.string(forKey: "debugFormat") { session.exportType = UTType(type) }
         if defaults.bool(forKey: "debugOffer") { purchases.isOffering = true }
         if let step = defaults.string(forKey: "debugPurchase") { purchases.debugShow(step) }
+        if defaults.bool(forKey: "debugFading") {
+            session.selected?.fixesFading = true
+            session.fixesFolderFading = true
+            try? await Task.sleep(for: .seconds(2))
+        }
         if let folder = defaults.string(forKey: "debugFolder") {
             session.folderRun.choose(URL(fileURLWithPath: folder))
             session.isViewingFolder = true

@@ -25,6 +25,23 @@ public final class Item: Identifiable {
     public fileprivate(set) var startedAt: Date?
     /// The largest face's surroundings, in pixels of the original: where the area to try starts.
     public let face: CGRect?
+    /// The original with its faded colours put right, while that is asked for.
+    public fileprivate(set) var corrected: CGImage?
+    /// Whether the restoration starts from the corrected colours.
+    public var fixesFading = false { didSet { if fixesFading != oldValue { showColours() } } }
+    /// What to show as the photo to restore.
+    public var shown: CGImage { fixesFading ? corrected ?? before : before }
+
+    private func showColours() {
+        guard fixesFading, corrected == nil else { return }
+        Task {
+            guard let photo = try? await load() else { return }
+            corrected = await Task.detached {
+                try? photo.makeCGImage(Fading(of: photo.image).corrected(photo.image), deep: false)
+            }.value
+        }
+    }
+
     /// One area restored on its own, to judge the settings by before restoring the whole photo.
     public fileprivate(set) var preview: CGImage?
     public fileprivate(set) var previewArea: CGRect?
@@ -121,6 +138,8 @@ public final class Session {
     public var keepsMetadata = true
     /// nil follows the original.
     public var exportDeepColour: Bool?
+    /// Puts right the faded colours of every photo of a folder; a single photo has its own switch.
+    public var fixesFolderFading = false
     public var message: String?
     public var isWorking: Bool { task != nil || folderRun.isRunning }
     /// A whole folder, restored on its own screen.
@@ -163,7 +182,8 @@ public final class Session {
     /// The options as they stand, for every photo of a folder.
     public var folderSettings: FolderRun.Settings {
         FolderRun.Settings(model: model.id, creativity: creativity, size: size, type: exportType?.identifier,
-                           quality: exportQuality, keepsMetadata: keepsMetadata, deepColour: exportDeepColour)
+                           quality: exportQuality, keepsMetadata: keepsMetadata, deepColour: exportDeepColour,
+                           fixesFading: fixesFolderFading)
     }
 
     public func add(_ urls: [URL]) {
@@ -184,13 +204,15 @@ public final class Session {
         guard !isWorking, let item = selected else { return }
         let (model, creativity) = (model, creativity)
         let target = size.pixels(width: item.width, height: item.height, isPro: isPro)
+        let fixesFading = item.fixesFading
         begin(item, .restoring)
         task = Task {
             defer { end(item) }
             do {
                 let photo = try await item.load()
+                let image = await Self.source(of: photo, fixesFading: fixesFading)
                 let clock = SuspendingClock(), start = clock.now
-                let result = try await engine.upscale(photo.image, to: target, model: model, creativity: creativity) { done, total in
+                let result = try await engine.upscale(image, to: target, model: model, creativity: creativity) { done, total in
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
@@ -224,13 +246,15 @@ public final class Session {
         let whole = size.pixels(width: item.width, height: item.height, isPro: isPro)
         let target = PixelSize(width: max(1, Int(area.width) * whole.width / item.width),
                                height: max(1, Int(area.height) * whole.height / item.height))
+        let fixesFading = item.fixesFading
         begin(item, .previewing)
         item.previewArea = area
         task = Task {
             defer { end(item) }
             do {
                 let photo = try await item.load()
-                let result = try await engine.upscale(photo.image.cropped(to: area), to: target, model: model, creativity: creativity) { done, total in
+                let image = await Self.source(of: photo, fixesFading: fixesFading)
+                let result = try await engine.upscale(image.cropped(to: area), to: target, model: model, creativity: creativity) { done, total in
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
@@ -244,6 +268,10 @@ public final class Session {
                 message = error.localizedDescription
             }
         }
+    }
+
+    nonisolated static func source(of photo: Photo, fixesFading: Bool) async -> RGBImage {
+        fixesFading ? Fading(of: photo.image).corrected(photo.image) : photo.image
     }
 
     public func cancel() {

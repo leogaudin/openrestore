@@ -257,6 +257,53 @@ private func doubled(_ image: RGBImage) -> RGBImage {
     }
 }
 
+@Suite struct FadingTests {
+    /// Greys and colours over the whole range.
+    private func chart() -> RGBImage {
+        var image = RGBImage(width: 64, height: 64)
+        for y in 0..<64 {
+            for x in 0..<64 {
+                let grey = Float(x) / 63, tint = Float(y % 8) / 7 * 0.2
+                image[x, y, 0] = min(grey + tint, 1)
+                image[x, y, 1] = grey
+                image[x, y, 2] = max(grey - tint, 0)
+            }
+        }
+        return image
+    }
+
+    @Test func takesOutAPinkCast() {
+        let original = chart()
+        var faded = original
+        for i in 0..<(64 * 64) {
+            faded.pixels[i * 3] = 0.45 + 0.5 * original.pixels[i * 3]
+            faded.pixels[i * 3 + 1] = 0.25 + 0.4 * original.pixels[i * 3 + 1]
+            faded.pixels[i * 3 + 2] = 0.35 + 0.45 * original.pixels[i * 3 + 2]
+        }
+        func distance(_ a: RGBImage) -> Float {
+            zip(a.pixels, original.pixels).map { abs($0 - $1) }.reduce(0, +) / Float(a.pixels.count)
+        }
+        let fixed = Fading(of: faded).corrected(faded)
+        #expect(distance(faded) > 0.15 && distance(fixed) < 0.05)
+    }
+
+    @Test func keepsGreyGreyAndAFlatPictureQuiet() {
+        var grey = chart()
+        for i in 0..<(64 * 64) {
+            let level = 0.3 + 0.4 * grey.pixels[i * 3 + 1]
+            for c in 0..<3 { grey.pixels[i * 3 + c] = level }
+        }
+        let fixed = Fading(of: grey).corrected(grey)
+        var isGrey = true
+        for i in 0..<(64 * 64) where fixed.pixels[i * 3] != fixed.pixels[i * 3 + 2] { isGrey = false }
+        #expect(isGrey)
+        var flat = RGBImage(width: 32, height: 32)
+        for i in flat.pixels.indices { flat.pixels[i] = 0.5 + Float(i % 5) * 0.001 }
+        let quiet = Fading(of: flat).corrected(flat)
+        #expect(quiet.pixels.max()! - quiet.pixels.min()! < 0.05)
+    }
+}
+
 @Suite struct OutputSizeTests {
     @Test(arguments: [
         (OutputSize.times(4), true, 1200, 1600),

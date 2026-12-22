@@ -1,6 +1,35 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ can't be opened and will be left out.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lässt sich nicht öffnen und wird ausgelassen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no se puede abrir y se omitirá."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est illisible et sera ignoré."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie można otworzyć %@, plik zostanie pominięty."
+          }
+        }
+      }
+    },
     "%@ in %@": {
       "extractionState": "manual",
       "localizations": {
@@ -171,6 +200,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld bitów zachowuje subtelniejsze przejścia, w większym pliku."
+          }
+        }
+      }
+    },
+    "%lld files can't be opened and will be left out.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Dateien lassen sich nicht öffnen und werden ausgelassen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld archivos no se pueden abrir y se omitirán."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fichiers sont illisibles et seront ignorés."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plików, których nie można otworzyć i zostaną pominięte: %lld."
           }
         }
       }
@@ -1103,6 +1161,35 @@
         }
       }
     },
+    "Colours": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colores"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleurs"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kolory"
+          }
+        }
+      }
+    },
     "Couldn't download %@: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -1737,6 +1824,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dopasuj zdjęcie"
+          }
+        }
+      }
+    },
+    "Fix faded colours": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verblasste Farben korrigieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir colores desvaídos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corriger les couleurs passées"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Popraw wyblakłe kolory"
           }
         }
       }
@@ -3278,6 +3394,35 @@
         }
       }
     },
+    "Restored photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurierte Fotos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos restauradas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos restaurées"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odnowione zdjęcia"
+          }
+        }
+      }
+    },
     "Restoring": {
       "extractionState": "manual",
       "localizations": {
@@ -4057,6 +4202,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Systemowy"
+          }
+        }
+      }
+    },
+    "Takes out a pink, yellow or pale cast. Best when every photo in the folder has faded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernt einen rosa, gelben oder blassen Farbstich. Am besten, wenn alle Fotos im Ordner verblasst sind."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quita un tono rosado, amarillento o pálido. Mejor si todas las fotos de la carpeta están desvaídas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retire une dominante rose, jaune ou pâle. À réserver aux dossiers dont toutes les photos ont passé."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuwa różowy, żółty lub blady odcień. Najlepiej, gdy wszystkie zdjęcia w folderze wyblakły."
+          }
+        }
+      }
+    },
+    "Takes out a pink, yellow or pale cast. The photo shows the change at once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernt einen rosa, gelben oder blassen Farbstich. Das Foto zeigt die Änderung sofort."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quita un tono rosado, amarillento o pálido. La foto muestra el cambio al instante."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retire une dominante rose, jaune ou pâle. La photo montre tout de suite le résultat."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuwa różowy, żółty lub blady odcień. Zdjęcie od razu pokazuje zmianę."
           }
         }
       }

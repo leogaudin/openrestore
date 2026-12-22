@@ -75,7 +75,7 @@ private struct PrepareView: View {
         Fitted(width: item.before.width, height: item.before.height) { size in
             let scale = size.width / Double(item.before.width)
             ZStack(alignment: .topLeading) {
-                pictureView(item.before, size)
+                pictureView(item.shown, size)
                 if item.isChoosingArea { selector(size: size, scale: scale) }
             }
             .photoFrame()
@@ -96,7 +96,7 @@ private struct PrepareView: View {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(.black.opacity(item.selection == nil ? 0.12 : 0.45))
             if let area = item.selection {
-                pictureView(item.before, size)
+                pictureView(item.shown, size)
                     .mask(alignment: .topLeading) {
                         Rectangle().frame(width: area.width * scale, height: area.height * scale)
                             .offset(x: area.minX * scale, y: area.minY * scale)
@@ -142,7 +142,7 @@ private struct WorkingView: View {
     }
 
     private var picture: some View {
-        let source: CGImage = isArea ? (item.previewArea.flatMap { item.before.cropping(to: $0) } ?? item.before) : item.before
+        let source: CGImage = isArea ? (item.previewArea.flatMap { item.shown.cropping(to: $0) } ?? item.shown) : item.shown
         return Fitted(width: source.width, height: source.height) { size in
             // A slow breath, nothing more.
             TimelineView(.animation) { timeline in

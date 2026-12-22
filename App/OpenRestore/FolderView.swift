@@ -30,6 +30,13 @@ struct FolderView: View {
                     }
                 }
             }
+            if let left = run.plan?.unreadable, !left.isEmpty {
+                Label(left.count == 1 ? String(localized: "\(left[0].lastPathComponent) can't be opened and will be left out.")
+                      : String(localized: "\(left.count) files can't be opened and will be left out."),
+                      systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 13)).foregroundStyle(Palette.accent)
+                    .help(left.map(\.lastPathComponent).joined(separator: "\n"))
+            }
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if let plan = run.plan {

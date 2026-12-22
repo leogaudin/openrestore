@@ -76,6 +76,18 @@ struct Inspector: View {
             }
         }
 
+        if isFolder || session.selected != nil {
+            Group2("Colours") {
+                Toggle("Fix faded colours", isOn: Binding(
+                    get: { isFolder ? session.fixesFolderFading : session.selected?.fixesFading ?? false },
+                    set: { if isFolder { session.fixesFolderFading = $0 } else { session.selected?.fixesFading = $0 } }
+                ))
+                .toggleStyle(.switch).tint(Palette.accent)
+                Note(isFolder ? "Takes out a pink, yellow or pale cast. Best when every photo in the folder has faded."
+                     : "Takes out a pink, yellow or pale cast. The photo shows the change at once.")
+            }
+        }
+
         if session.model.hasCreativity {
             Group2("Creativity") {
                 HStack(spacing: 10) {

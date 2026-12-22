@@ -18,6 +18,8 @@ public final class FolderRun {
         public let source: URL
         public var destination: URL
         public let photos: [Entry]
+        /// Files named like photos that could not be opened, and will be left out.
+        public let unreadable: [URL]
     }
 
     /// The options every photo of a run is restored and written with.
@@ -31,6 +33,8 @@ public final class FolderRun {
         public var keepsMetadata: Bool
         /// More than 8 bits a colour, where the format can; nil follows each original.
         public var deepColour: Bool?
+        /// Optional, so that a run saved before there was a choice can still be resumed.
+        public var fixesFading: Bool?
     }
 
     private struct Saved: Codable {
@@ -81,12 +85,14 @@ public final class FolderRun {
     }
 
     /// The photos directly inside `folder`, by name. Subfolders are left alone, where earlier results may be.
-    public static func photos(in folder: URL) -> [Plan.Entry] {
+    static func photos(in folder: URL) -> (found: [Plan.Entry], unreadable: [URL]) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil,
                                                                   options: .skipsHiddenFiles)) ?? []
-        return files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        let images = files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
             .filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
-            .compactMap(entry)
+        let found = images.compactMap(entry)
+        let readable = Set(found.map(\.url))
+        return (found, images.filter { !readable.contains($0) })
     }
 
     private static func entry(_ url: URL) -> Plan.Entry? {
@@ -98,18 +104,18 @@ public final class FolderRun {
         return Plan.Entry(url: url, width: width, height: height)
     }
 
-    /// Looks into a folder. Results go to a "Restored" folder inside it unless another is chosen.
+    /// Looks into a folder. Results go to a "Restored photos" folder inside it unless another is chosen.
     public func choose(_ source: URL) {
         guard !isRunning else { return }
-        let found = Self.photos(in: source)
+        let (found, unreadable) = Self.photos(in: source)
         guard !found.isEmpty else {
             message = String(localized: "There are no photos in \(source.lastPathComponent).")
             return
         }
         jobs = []
         name = source.lastPathComponent
-        plan = Plan(source: source, destination: source.appending(path: String(localized: "Restored"), directoryHint: .isDirectory),
-                    photos: found)
+        plan = Plan(source: source, destination: source.appending(path: String(localized: "Restored photos"), directoryHint: .isDirectory),
+                    photos: found, unreadable: unreadable)
     }
 
     public func choose(destination: URL) {
@@ -291,7 +297,8 @@ public final class FolderRun {
         let target = settings.size.pixels(width: photo.image.width, height: photo.image.height, isPro: true)
         // A clock that stops while the Mac sleeps.
         let clock = SuspendingClock(), start = clock.now
-        let result = try await engine.upscale(photo.image, to: target, model: model, creativity: settings.creativity,
+        let image = await Session.source(of: photo, fixesFading: settings.fixesFading == true)
+        let result = try await engine.upscale(image, to: target, model: model, creativity: settings.creativity,
                                               progress: progress, refining: { _ in })
         let source = PixelSize(width: photo.image.width, height: photo.image.height)
         Speed.learn(model, tiles: model.tileCount(from: source, to: target), took: clock.now - start)

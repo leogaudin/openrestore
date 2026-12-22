@@ -37,12 +37,14 @@ private func picture(in folder: URL) throws -> URL {
     @Test func restoresAFolderWithoutReplacingAnything() async throws {
         let original = try picture(in: folder)
         try Data("notes".utf8).write(to: folder.appendingPathComponent("notes.txt"))
+        try Data("not a photo".utf8).write(to: folder.appendingPathComponent("broken.jpg"))
         let session = Session(engine: Doubler(), stateFolder: folder.appendingPathComponent("state"))
         session.size = .times(2)
         let run = session.folderRun
         run.choose(folder)
         #expect(run.plan?.photos.map(\.url.lastPathComponent) == [original.lastPathComponent])
-        let out = folder.appendingPathComponent("Restored")
+        #expect(run.plan?.unreadable.map(\.lastPathComponent) == ["broken.jpg"])
+        let out = folder.appendingPathComponent("Restored photos")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try Data("kept".utf8).write(to: out.appendingPathComponent("old restored.png"))
 
@@ -220,6 +222,26 @@ private struct Failing: Upscaling {
         #expect(Model.seedvr2.memoryAdvice(memory: 8 << 30) != nil)
         #expect(Model.seedvr2.memoryAdvice(memory: 16 << 30) == nil)
         #expect(Model.recommended.memoryAdvice(memory: 8 << 30) == nil)
+    }
+
+    @Test func showsFadedColoursPutRightAndRestoresFromThem() async throws {
+        let session = Session(engine: Doubler())
+        session.add([URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")])
+        let item = try #require(session.selected)
+        item.fixesFading = true
+        for _ in 0..<200 where item.corrected == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(item.corrected != nil && item.shown === item.corrected)
+        item.fixesFading = false
+        #expect(item.shown === item.before)
+    }
+
+    @Test func aRunSavedBeforeFadingWasAChoiceStillLoads() throws {
+        var settings = Session(engine: Doubler()).folderSettings
+        settings.fixesFading = nil
+        let data = try JSONEncoder().encode(settings)
+        #expect(!String(decoding: data, as: UTF8.self).contains("fixesFading"))
+        #expect(try JSONDecoder().decode(FolderRun.Settings.self, from: data).fixesFading == nil)
     }
 
     @Test func neverExportsOverTheOriginal() async throws {

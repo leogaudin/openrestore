@@ -12,10 +12,11 @@
 </div>
 
 OpenRestore sharpens and enlarges old, small or badly compressed photos up to 4×, with open models that run on your
-Mac. It is in development and not released yet.
+Mac. Version 1.0 is on its way to the Mac App Store.
 
 - **Private.** Photos never leave the Mac. The internet is used only to download a model.
 - **Compare before you keep.** Slide between the original and the result, or try one area before a long restore.
+- **Faded colours put right.** Takes the pink out of old colour prints, at once and without AI.
 - **Whole folders.** Restore every photo of a folder while you do something else. If it's interrupted, it picks up where it stopped.
 - **Originals are never changed**, and nothing already on disk is replaced.
 - **Your formats.** JPEG, PNG, TIFF and HEIC, up to 16 bits a colour, with the original's metadata and colour profile.
