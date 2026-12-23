@@ -32,7 +32,8 @@ Mac. Version 1.0 is on its way to the Mac App Store.
 Kandinsky also comes in two smaller, experimental downloads.
 
 These models redraw detail that the photo no longer holds, so a face can come out slightly different, above all when
-it is only a few pixels wide. They don't remove scratches or dust, and can't rescue a very blurred photo.
+it is only a few pixels wide. They don't remove scratches or dust, and the grain of
+textured paper gets sharper with the rest. They can't rescue a very blurred photo.
 
 ## Requirements
 
