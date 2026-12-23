@@ -299,7 +299,7 @@ public final class FolderRun {
         let clock = SuspendingClock(), start = clock.now
         let image = await Session.source(of: photo, fixesFading: settings.fixesFading == true)
         let result = try await engine.upscale(image, to: target, model: model, creativity: settings.creativity,
-                                              progress: progress, refining: { _ in })
+                                              progress: progress)
         let source = PixelSize(width: photo.image.width, height: photo.image.height)
         Speed.learn(model, work: model.work(from: source, to: target), took: clock.now - start)
         let type = settings.type.flatMap { UTType($0) } ?? photo.outputType

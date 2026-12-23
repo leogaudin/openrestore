@@ -195,9 +195,7 @@ private struct WorkingView: View {
         let elapsed = Date.now.timeIntervalSince(started)
         let progress = item.progress ?? 0
         var text = "\(session.model.name) · \(Duration.seconds(Int(elapsed)).formatted(.time(pattern: .minuteSecond)))"
-        if item.isRefining {
-            text += " · " + String(localized: "redoing a grainy part, a few minutes more")
-        } else if !isArea, progress > 0.04, elapsed > 10 {
+        if !isArea, progress > 0.04, elapsed > 10 {
             text += " · " + String(localized: "\(Inspector.duration(max(elapsed * (1 - progress) / progress, 60))) left")
         }
         return text

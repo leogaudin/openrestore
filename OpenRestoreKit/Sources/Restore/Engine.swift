@@ -6,10 +6,8 @@ import SeedVR2
 
 /// Restores pixels, giving them back at the size asked for. The app uses `Engine`; tests stand in for it.
 public protocol Upscaling: Sendable {
-    /// `refining` is told when a model starts and stops redoing part of the picture.
     func upscale(_ image: RGBImage, to size: PixelSize, model: Model, creativity: Int,
-                 progress: @escaping @Sendable (Int, Int) -> Void,
-                 refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage
+                 progress: @escaping @Sendable (Int, Int) -> Void) async throws -> RGBImage
 }
 
 public struct MissingModel: Error, LocalizedError {
@@ -34,8 +32,7 @@ public actor Engine: Upscaling {
     }
 
     public func upscale(_ image: RGBImage, to size: PixelSize, model: Model, creativity: Int,
-                        progress: @escaping @Sendable (Int, Int) -> Void,
-                        refining: @escaping @Sendable (Bool) -> Void) async throws -> RGBImage {
+                        progress: @escaping @Sendable (Int, Int) -> Void) async throws -> RGBImage {
         let files = model.files.map { folder.appending(path: $0.location) }
         guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else {
             throw MissingModel(name: model.name)
@@ -54,7 +51,7 @@ public actor Engine: Upscaling {
         }
         switch loaded!.upscaler {
         case .kandinsky(let upscaler): return try upscaler.upscale(image, to: size, creativity: creativity, progress: progress)
-        case .seedvr2(let upscaler): return try upscaler.upscale(image, to: size, progress: progress, refining: refining)
+        case .seedvr2(let upscaler): return try upscaler.upscale(image, to: size, progress: progress)
         case .fast(let upscaler): return try upscaler.upscale(image, to: size, progress: progress)
         }
     }
@@ -65,7 +62,7 @@ extension Model {
     func work(from photo: PixelSize, to size: PixelSize) -> Double {
         switch engine {
         case .kandinsky: KandinskyUpscaler.tiler(for: size).work(width: size.width, height: size.height)
-        case .seedvr2: SeedVR2Upscaler.tiler.work(width: size.width, height: size.height)
+        case .seedvr2: SeedVR2Upscaler.tiler(for: size).work(width: size.width, height: size.height)
         case .realESRGAN: Double(FastUpscaler.tiler(from: photo, to: size).tileCount(width: photo.width, height: photo.height))
         }
     }

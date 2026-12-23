@@ -60,8 +60,6 @@ public final class Item: Identifiable {
     public var size: String { "\(fileSize.width)×\(fileSize.height)" }
     /// True between asking to stop and the work coming to a halt.
     public fileprivate(set) var isStopping = false
-    /// True while the model is redoing a part that came out with a grid in it.
-    public fileprivate(set) var isRefining = false
 
     /// The rectangle between two points (pixels of the original), kept inside the photo and at least 48 pixels
     /// each way: the smallest area a model can make something of.
@@ -236,8 +234,6 @@ public final class Session {
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
-                } refining: { redoing in
-                    Task { @MainActor in item.isRefining = redoing && item.activity != nil }
                 }
                 item.result = result
                 item.after = try photo.makeCGImage(result)
@@ -272,8 +268,6 @@ public final class Session {
                     Task { @MainActor in
                         if item.progress != nil { item.progress = Double(done) / Double(total) }
                     }
-                } refining: { redoing in
-                    Task { @MainActor in item.isRefining = redoing && item.activity != nil }
                 }
                 item.preview = try photo.makeCGImage(result)
                 item.showsPreview = true
@@ -317,7 +311,6 @@ public final class Session {
         item.activity = nil
         item.startedAt = nil
         item.isStopping = false
-        item.isRefining = false
         working = nil
         task = nil
     }

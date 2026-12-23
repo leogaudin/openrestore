@@ -5308,35 +5308,6 @@
         }
       }
     },
-    "redoing a grainy part, a few minutes more": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ein körniger Teil wird wiederholt, noch ein paar Minuten"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "rehaciendo una parte granulada, unos minutos más"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reprise d'une partie granuleuse, encore quelques minutes"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "poprawianie ziarnistego fragmentu, jeszcze kilka minut"
-          }
-        }
-      }
-    },
     "the restored photos": {
       "extractionState": "manual",
       "localizations": {
