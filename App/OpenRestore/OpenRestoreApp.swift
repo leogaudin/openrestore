@@ -2,6 +2,7 @@ import Restore
 import SwiftUI
 
 /// Asks before a quit throws work away. Closing the window doesn't: a restoration goes on behind it.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var session: Session?
     /// The frame the window was given to fill the screen, until the person changes it.
