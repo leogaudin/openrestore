@@ -6,3 +6,8 @@ __pycache__/
 *.log
 *.profraw
 bench/faces/faces
+
+node_modules/
+.astro/
+site/dist/
+.wrangler/

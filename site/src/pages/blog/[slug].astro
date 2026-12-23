@@ -1,0 +1,60 @@
+---
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { day, isoDay, minutes, type Post, posts } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  return (await posts()).map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+type Props = { post: Post };
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const others = (await posts()).filter((p) => p.id !== post.id).slice(0, 3);
+const { title, description, date, updated, author, tags } = post.data;
+const image = `/blog/${post.id}/og.png`;
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: title,
+  description,
+  datePublished: isoDay(date),
+  dateModified: isoDay(updated ?? date),
+  author: { "@type": "Person", name: author, url: "https://github.com/leogaudin" },
+  url: new URL(Astro.url.pathname, Astro.site).href,
+  image: new URL(image, Astro.site).href,
+  keywords: tags.join(", "),
+  inLanguage: "en",
+};
+---
+
+<Base
+  title={title}
+  description={description}
+  image={image}
+  article={{ published: date, modified: updated, author, tags }}
+  markdown={`/blog/${post.id}.md`}
+  schema={schema}
+>
+  <article>
+    <h1>{title}</h1>
+    <p class="byline">{author} · <time datetime={isoDay(date)}>{day(date)}</time> · {minutes(post)} min read</p>
+    <Content />
+  </article>
+  {
+    others.length > 0 && (
+      <aside class="more">
+        <h2>More from the blog</h2>
+        <ul class="posts">
+          {others.map((p) => (
+            <li>
+              <a href={`/blog/${p.id}/`}>{p.data.title}</a>
+              <p>{p.data.description}</p>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    )
+  }
+</Base>

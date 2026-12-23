@@ -1,0 +1,40 @@
+---
+// The app's own slider: the original on the left, the restored photo on the right.
+import { Image } from "astro:assets";
+import after from "../assets/after.jpg";
+import before from "../assets/before.jpg";
+---
+
+<figure>
+  <div class="compare">
+    <Image src={after} alt="The same portrait restored: skin, hair and cloth are sharp" widths={[480, 800]} sizes="(max-width: 900px) 100vw, 460px" loading="eager" />
+    <Image class="before" src={before} alt="A small, soft portrait of a man in a tweed jacket, enlarged" widths={[480, 800]} sizes="(max-width: 900px) 100vw, 460px" loading="eager" />
+    <span class="tag left">Original</span>
+    <span class="tag right">Restored</span>
+    <div class="handle" aria-hidden="true"></div>
+    <input type="range" min="0" max="100" value="50" step="0.1" aria-label="Compare the original and the restored photo" />
+  </div>
+  <figcaption>A 300-pixel copy, enlarged 4× by OpenRestore. Portrait of Pare Lorentz, public domain.</figcaption>
+</figure>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>(".compare")) {
+    const slider = box.querySelector("input")!;
+    slider.addEventListener("input", () => box.style.setProperty("--at", `${slider.value}%`));
+  }
+</script>
+
+<style>
+  figure { margin: 0; }
+  .compare { --at: 50%; position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: var(--card); }
+  .compare :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .compare :global(.before) { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+  .tag { position: absolute; top: 12px; padding: 3px 8px; border-radius: 4px; background: rgb(0 0 0 / 0.6); color: #fff; font: 600 0.7rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+  .left { left: 12px; }
+  .right { right: 12px; }
+  .handle { position: absolute; inset: 0 auto 0 var(--at); width: 2px; margin-left: -1px; background: #fff; }
+  .handle::after { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.4); }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .compare:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+  figcaption { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); }
+</style>

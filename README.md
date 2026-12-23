@@ -52,7 +52,7 @@ A build from source has everything unlocked. The App Store version is free up to
 photo at a time; Pro, paid once, adds full size and folders.
 
 `OpenRestoreKit` is the logic, as a Swift package, with a command-line tool, `openrestore-cli`. `App` is the Mac app.
-`bench` holds the model comparisons, and `blog` the articles.
+`bench` holds the model comparisons, and `site` the website and its articles.
 
 ## Licence
 

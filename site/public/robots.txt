@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://openrestore.app/sitemap-index.xml

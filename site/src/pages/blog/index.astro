@@ -1,0 +1,23 @@
+---
+import Base from "../../layouts/Base.astro";
+import { BLOG, day, isoDay, posts } from "../../lib/posts";
+
+const list = await posts();
+---
+
+<Base title={BLOG.name} fullTitle={BLOG.name} description={BLOG.description} image="/blog/og.png">
+  <h1>Blog</h1>
+  <p class="lede">{BLOG.description}</p>
+  {list.length === 0 && <p>The first articles are on their way.</p>}
+  <ul class="posts">
+    {
+      list.map((post) => (
+        <li>
+          <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+          <p>{post.data.description}</p>
+          <time datetime={isoDay(post.data.date)}>{day(post.data.date)}</time>
+        </li>
+      ))
+    }
+  </ul>
+</Base>

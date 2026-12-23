@@ -1,0 +1,11 @@
+{
+  // openrestore.app as a Cloudflare Worker serving static files (see .github/workflows/site.yml).
+  "name": "openrestore",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "openrestore.app", "custom_domain": true }],
+  "workers_dev": false,
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}

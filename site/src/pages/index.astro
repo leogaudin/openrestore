@@ -1,0 +1,110 @@
+---
+import Compare from "../components/Compare.astro";
+import Base from "../layouts/Base.astro";
+import { APP_STORE, GITHUB, RELEASED } from "../lib/app";
+import { posts } from "../lib/posts";
+
+const latest = (await posts()).slice(0, 3);
+const description =
+  "A Mac app that sharpens and enlarges old, small or badly compressed photos up to 4×. It runs on your Mac: nothing is uploaded, and there is no subscription.";
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "OpenRestore",
+  description,
+  operatingSystem: "macOS 15 or later",
+  applicationCategory: "MultimediaApplication",
+  url: "https://openrestore.app/",
+};
+---
+
+<Base title="OpenRestore" fullTitle="OpenRestore: restore and enlarge old photos on your Mac" description={description} schema={schema} wide>
+  <section class="hero">
+    <div>
+      <h1>Bring old photos back, on your own Mac</h1>
+      <p class="lede">
+        OpenRestore sharpens and enlarges old, small or badly compressed photos up to 4×. Your family's pictures are never
+        uploaded.
+      </p>
+      <p class="actions">
+        {RELEASED ? <a class="button" href={APP_STORE}>Get it on the Mac App Store</a> : <span class="button soon">Coming soon to the Mac App Store</span>}
+        <a href={GITHUB}>See the source code</a>
+      </p>
+      <p class="small">Needs an Apple silicon Mac with macOS 15 or later.</p>
+    </div>
+    <Compare />
+  </section>
+
+  <section class="points">
+    <div>
+      <h2>Nothing leaves your Mac</h2>
+      <p>No account, no cloud, no tracking. The internet is used to download a model. After that, you can turn it off.</p>
+    </div>
+    <div>
+      <h2>You judge the result</h2>
+      <p>Slide between the original and the restored photo, or try one area before a long restore.</p>
+    </div>
+    <div>
+      <h2>Your originals are safe</h2>
+      <p>The original file is never changed. JPEG, PNG, TIFF and HEIC, with their date, camera and colour profile kept.</p>
+    </div>
+    <div>
+      <h2>Faded colours, put right</h2>
+      <p>Takes the pink out of old colour prints, at once and without AI.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What it can't do</h2>
+    <p>
+      The models redraw detail the photo no longer holds, so a face can come out slightly different, above all a very small
+      one. They don't remove scratches or dust, and they can't rescue a very blurred photo. A photo can take several minutes,
+      depending on its size and your Mac.
+    </p>
+  </section>
+
+  <section>
+    <h2>Free, and Pro when you want more</h2>
+    <table>
+      <thead><tr><th></th><th>Free</th><th>Pro</th></tr></thead>
+      <tbody>
+        <tr><td>Photos</td><td>One at a time</td><td>Whole folders, overnight</td></tr>
+        <tr><td>Largest size</td><td>1600 pixels</td><td>7680 pixels</td></tr>
+        <tr><td>Models</td><td>All</td><td>All</td></tr>
+        <tr><td>Watermark</td><td>None</td><td>None</td></tr>
+        <tr><td>Payment</td><td>None</td><td>Once, no subscription</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  {
+    latest.length > 0 && (
+      <section>
+        <h2>From the blog</h2>
+        <ul class="posts">
+          {latest.map((post) => (
+            <li>
+              <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+              <p>{post.data.description}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  section { margin: 0 0 4.5rem; max-width: 720px; }
+  .hero { max-width: none; display: grid; grid-template-columns: 1fr minmax(0, 460px); gap: 56px; align-items: center; }
+  .hero h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 2rem; }
+  .button { display: inline-block; padding: 11px 20px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+  .soon { background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+  .small { font-size: 0.9rem; color: var(--muted); }
+  .points { max-width: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 32px; padding-top: 2.5rem; border-top: 1px solid var(--line); }
+  .points h2 { font-size: 1.1rem; margin: 0 0 0.4rem; }
+  .points p { margin: 0; color: var(--muted); font-size: 0.98rem; }
+  section > h2 { margin-top: 0; }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 36px; } }
+</style>

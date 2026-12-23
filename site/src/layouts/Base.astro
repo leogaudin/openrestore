@@ -1,0 +1,81 @@
+---
+// Every page: the head that search engines and link cards read, the header, the footer and the styles.
+import "../styles/site.css";
+import { CARD } from "../lib/card";
+import { GITHUB } from "../lib/app";
+import { BLOG, isoDay, posts } from "../lib/posts";
+
+interface Props {
+  title: string;
+  /** The browser tab's title, when not "<title> | OpenRestore". */
+  fullTitle?: string;
+  description: string;
+  /** The page's card, a path from the site's root. */
+  image?: string;
+  article?: { published: Date; modified?: Date; author: string; tags: string[] };
+  /** The page as plain Markdown, a path from the site's root. */
+  markdown?: string;
+  /** Structured data for search engines (schema.org). */
+  schema?: Record<string, unknown>;
+  wide?: boolean;
+}
+
+const { title, fullTitle = `${title} | OpenRestore`, description, image = "/og.png", article, markdown, schema, wide } = Astro.props;
+const address = (path: string) => new URL(path, Astro.site).href;
+const blog = (await posts()).length > 0;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={address(Astro.url.pathname)} />
+    {blog && <link rel="alternate" type="application/rss+xml" title={BLOG.name} href={address("/blog/rss.xml")} />}
+    {markdown && <link rel="alternate" type="text/markdown" href={address(markdown)} />}
+    <meta property="og:type" content={article ? "article" : "website"} />
+    <meta property="og:site_name" content="OpenRestore" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address(Astro.url.pathname)} />
+    <meta property="og:image" content={address(image)} />
+    <meta property="og:image:width" content={String(CARD.width)} />
+    <meta property="og:image:height" content={String(CARD.height)} />
+    {
+      article && (
+        <>
+          <meta property="article:published_time" content={isoDay(article.published)} />
+          {article.modified && <meta property="article:modified_time" content={isoDay(article.modified)} />}
+          <meta property="article:author" content={article.author} />
+          {article.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+        </>
+      )
+    }
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {schema && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />}
+  </head>
+  <body>
+    <header class="site">
+      <a href="/" class="brand"><img src="/apple-touch-icon.png" alt="" width="30" height="30" />OpenRestore</a>
+      <nav>
+        {blog && <a href="/blog/">Blog</a>}
+        <a href={GITHUB}>GitHub</a>
+      </nav>
+    </header>
+    <main class:list={{ wide }}><slot /></main>
+    <footer class="site">
+      <p>
+        <a href="/privacy/">Privacy</a>
+        <a href={`${GITHUB}/issues`}>Report a problem</a>
+        <a href={GITHUB}>Source code</a>
+        {blog && <a href="/blog/rss.xml">RSS</a>}
+        {markdown && <a href={markdown}>This page as Markdown</a>}
+      </p>
+      <p>OpenRestore is open source, under the AGPL-3.0.</p>
+    </footer>
+  </body>
+</html>

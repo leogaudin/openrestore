@@ -1,0 +1,24 @@
+{
+  "name": "openrestore-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "openrestore.app: the home page, the privacy policy and the blog. Astro, served as static files.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build"
+  },
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "@astrojs/mdx": "^8.1.6",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.7",
+    "astro": "^7.4.14",
+    "satori": "^0.63.2",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "~5.9"
+  }
+}
