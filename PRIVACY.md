@@ -24,9 +24,8 @@ Once a model is downloaded, restoring works without a connection.
 
 ## Faces
 
-To suggest where to try a restoration first, the app asks macOS where the faces are in a photo you open. It keeps
-the position of one face, in memory, while the photo is open. It does not recognise or identify anyone, stores no
-face data, and sends none anywhere.
+The app does not detect, recognise or identify faces, and collects no face data. A face in a photo is restored like
+the rest of the picture, as pixels, on your Mac.
 
 ## Third-party AI
 

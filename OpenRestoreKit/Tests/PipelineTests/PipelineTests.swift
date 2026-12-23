@@ -260,27 +260,6 @@ private func doubled(_ image: RGBImage) -> RGBImage {
     }
 }
 
-@Suite struct FaceTests {
-    @Test func findsTheFaceAndCentresThePreviewOnIt() throws {
-        let url = try #require(Bundle.module.url(forResource: "portrait", withExtension: "jpg", subdirectory: "Fixtures"))
-        let photo = try Photo(contentsOf: url)
-        let faces = try photo.faces()
-        #expect(faces.count == 1)
-        let face = try #require(faces.first)
-        #expect(CGRect(x: 0, y: 0, width: photo.image.width, height: photo.image.height).contains(face))
-        // A head is in the upper part of a portrait: a flipped axis would put it in the lower one.
-        #expect(face.midY < Double(photo.image.height) * 0.6)
-        let crop = photo.image.cropped(to: CGRect(x: 10, y: 20, width: 30, height: 40))
-        #expect(crop.width == 30 && crop.height == 40 && crop[0, 0, 0] == photo.image[10, 20, 0])
-    }
-
-    @Test func findsNoneInAPlainPicture() throws {
-        let input = try folder().appendingPathComponent("in.png")
-        try sample(input, type: .png)
-        #expect(try Photo(contentsOf: input).faces().isEmpty)
-    }
-}
-
 @Suite struct FadingTests {
     /// Greys and colours over the whole range.
     private func chart() -> RGBImage {

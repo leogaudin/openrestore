@@ -26,8 +26,6 @@ public final class Item: Identifiable {
     /// What the photo is being used for right now, if anything.
     public fileprivate(set) var activity: Activity?
     public fileprivate(set) var startedAt: Date?
-    /// The largest face's surroundings, in pixels of the original: where the area to try starts.
-    public let face: CGRect?
     /// The original with its faded colours put right, while that is asked for.
     public fileprivate(set) var corrected: CGImage?
     /// Whether the restoration starts from the corrected colours.
@@ -85,10 +83,8 @@ public final class Item: Identifiable {
         let fileSize: PixelSize, pixels: PixelSize
         let type: UTType
         let before: CGImage
-        let face: CGRect?
 
-        /// One photo at a time, on a queue of its own: Vision blocks the thread it is called on while it works on
-        /// others, so on Swift's shared threads a few photos together would wait for each other for ever.
+        /// One photo at a time, away from the window and from Swift's shared threads: a big scan takes seconds.
         private static let queue = DispatchQueue(label: "org.leogaudin.openrestore.reading", qos: .userInitiated)
 
         static func read(_ url: URL) async throws -> Contents {
@@ -106,7 +102,6 @@ public final class Item: Identifiable {
             fileSize = photo.fileSize
             type = photo.outputType
             before = try photo.makeCGImage(photo.image, deep: false)
-            face = try photo.faces().first.map { Item.area(around: $0, in: photo.image) }
         }
     }
 
@@ -117,7 +112,6 @@ public final class Item: Identifiable {
         fileSize = contents.fileSize
         originalType = contents.type
         before = contents.before
-        face = contents.face
     }
 
     fileprivate func load() async throws -> Photo {
@@ -126,14 +120,6 @@ public final class Item: Identifiable {
     }
 
     fileprivate func original() throws -> Photo { try Photo(file) }
-
-    /// A square with room around a face, kept inside the image.
-    nonisolated static func area(around face: CGRect, in image: RGBImage) -> CGRect {
-        let side = min(Int(max(face.width, face.height) * 1.8), min(image.width, image.height, 256))
-        let left = min(max(Int(face.midX) - side / 2, 0), image.width - side)
-        let top = min(max(Int(face.midY) - side / 2, 0), image.height - side)
-        return CGRect(x: left, y: top, width: side, height: side)
-    }
 
     /// The format the original is written back as.
     public let originalType: UTType
@@ -264,12 +250,6 @@ public final class Session {
                 message = error.localizedDescription
             }
         }
-    }
-
-    /// Restores only the face area, a single tile: a minute, not many, to judge the settings by.
-    public func previewSelected() {
-        guard let face = selected?.face else { return }
-        preview(area: face)
     }
 
     /// Restores one area, a single tile: a minute or so, not many, to judge the settings by.

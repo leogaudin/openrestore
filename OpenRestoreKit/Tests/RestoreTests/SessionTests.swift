@@ -124,19 +124,6 @@ private struct Failing: Upscaling {
         #expect(try Photo(contentsOf: output).image.width == 40)
     }
 
-    @Test func previewsOnlyTheFace() async throws {
-        let session = Session(engine: Doubler())
-        let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../PipelineTests/Fixtures/portrait.jpg")
-        await session.add([portrait])
-        let item = try #require(session.selected)
-        let face = try #require(item.face)
-        #expect(face.width == face.height && face.width <= 256)
-        session.previewSelected()
-        await session.finish()
-        #expect(item.preview?.width == Int(face.width) * 4 && item.after == nil)
-    }
-
     @Test func previewsTheAreaDragged() async throws {
         let session = Session(engine: Doubler())
         let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
