@@ -260,6 +260,13 @@ public final class FolderRun {
         forgetSaved()
     }
 
+    /// Puts the folder away even while it is being restored, which stops it.
+    public func remove() async {
+        stop()
+        await finish()
+        close()
+    }
+
     private func show(_ queue: FolderQueue) async {
         progress = 0
         jobs = await queue.jobs

@@ -59,7 +59,7 @@
         }
       }
     },
-    "%@ in all": {
+    "%@ in total": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -3046,6 +3046,35 @@
         }
       }
     },
+    "Remove %@ before it's finished?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ entfernen, bevor alles fertig ist?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar %@ antes de que termine?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer %@ avant la fin ?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunąć %@ przed zakończeniem?"
+          }
+        }
+      }
+    },
     "Remove from List": {
       "extractionState": "manual",
       "localizations": {
@@ -4554,6 +4583,35 @@
         }
       }
     },
+    "The photos already restored stay where they are. The others won't be restored.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereits restaurierte Fotos bleiben, wo sie sind. Die übrigen werden nicht restauriert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las fotos ya restauradas se quedan donde están. Las demás no se restaurarán."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos déjà restaurées restent où elles sont. Les autres ne seront pas restaurées."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odnowione już zdjęcia zostaną na swoim miejscu. Pozostałe nie zostaną odnowione."
+          }
+        }
+      }
+    },
     "The purchase could not be verified.": {
       "extractionState": "manual",
       "localizations": {
@@ -5250,7 +5308,7 @@
         }
       }
     },
-    "about %@ h": {
+    "about %@ hours": {
       "extractionState": "manual",
       "localizations": {
         "de": {

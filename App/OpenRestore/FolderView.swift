@@ -66,7 +66,7 @@ struct FolderView: View {
 
     private var subtitle: String {
         if run.plan != nil {
-            return session.model.name + " · " + String(localized: "\(Inspector.duration(run.estimatedSeconds(model: session.model, size: session.size))) in all")
+            return session.model.name + " · " + String(localized: "\(Inspector.duration(run.estimatedSeconds(model: session.model, size: session.size))) in total")
         }
         if run.isRunning {
             let left = run.secondsLeft.map { String(localized: "\(Inspector.duration($0)) left") }

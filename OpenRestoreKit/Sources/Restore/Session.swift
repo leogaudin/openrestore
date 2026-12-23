@@ -136,10 +136,17 @@ public final class Item: Identifiable {
 public final class Session {
     public private(set) var items: [Item] = []
     public var selection: Item.ID? {
-        didSet { if selection != oldValue { isViewingFolder = false } }
+        didSet {
+            guard selection != oldValue else { return }
+            isViewingFolder = false
+            forgetRange()
+        }
     }
     /// True while the window shows the folder's screen rather than a photo.
-    public var isViewingFolder = false
+    public var isViewingFolder = false { didSet { if isViewingFolder != oldValue { forgetRange() } } }
+    /// The rows chosen in the sidebar besides the one shown, and the one a Shift-click counts from.
+    private var others: Set<Row> = []
+    private var anchor: Row?
     public var model = Model.recommended
     public var size = OutputSize.times(4)
     /// The free version restores one photo at a time, up to `OutputSize.freeLongestSide`. Pro adds full size and folders.
@@ -291,8 +298,80 @@ public final class Session {
     public func remove(_ item: Item) {
         if working === item { task?.cancel() }
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        let wasViewingFolder = isViewingFolder
         items.remove(at: index)
+        others.remove(.photo(item.id))
         if selection == item.id { selection = items.indices.contains(index) ? items[index].id : items.last?.id }
+        isViewingFolder = folderRun.isShown && (wasViewingFolder || items.isEmpty)
+    }
+
+    // MARK: The sidebar
+
+    /// A row of the sidebar: the folder, or a photo.
+    public enum Row: Hashable, Sendable { case folder, photo(Item.ID) }
+
+    public var rows: [Row] { (folderRun.isShown ? [.folder] : []) + items.map { .photo($0.id) } }
+
+    /// The row whose screen the window shows.
+    public var shownRow: Row? {
+        isViewingFolder && folderRun.isShown ? .folder : selection.map { .photo($0) }
+    }
+
+    /// Every row chosen, the one shown included, from top to bottom.
+    public var chosenRows: [Row] {
+        let shown = shownRow
+        return rows.filter { $0 == shown || others.contains($0) }
+    }
+
+    public enum Choice: Sendable { case only, range, toggle }
+
+    /// Chooses a row as the Finder does: on its own, up to it from the last one clicked (Shift), or added to or
+    /// taken from the others (Command).
+    public func choose(_ row: Row, _ choice: Choice = .only) {
+        let rows = rows, chosen = chosenRows
+        guard let index = rows.firstIndex(of: row) else { return }
+        switch choice {
+        case .only:
+            show(row, with: [], from: row)
+        case .range:
+            let start = anchor.flatMap { rows.contains($0) ? $0 : nil } ?? shownRow ?? row
+            let first = rows.firstIndex(of: start) ?? index
+            show(row, with: Set(rows[min(first, index)...max(first, index)]), from: start)
+        case .toggle where !chosen.contains(row):
+            show(row, with: Set(chosen), from: row)
+        case .toggle:
+            // The last one stays: the window always shows something.
+            let left = chosen.filter { $0 != row }
+            guard let shown = shownRow == row ? left.last : shownRow else { return }
+            show(shown, with: Set(left), from: shown)
+        }
+    }
+
+    /// Goes to the row above or below; `extending` keeps those already chosen (Shift).
+    public func move(_ step: Int, extending: Bool = false) {
+        let rows = rows
+        guard let index = shownRow.flatMap({ rows.firstIndex(of: $0) }) else { return }
+        choose(rows[min(max(index + step, 0), rows.count - 1)], extending ? .range : .only)
+    }
+
+    /// Takes rows out of the window. A folder being restored is stopped first; what it has restored stays.
+    public func remove(_ rows: [Row]) async {
+        for item in items where rows.contains(.photo(item.id)) { remove(item) }
+        guard rows.contains(.folder) else { return }
+        await folderRun.remove()
+        if !folderRun.isShown { isViewingFolder = false }
+    }
+
+    private func show(_ row: Row, with others: Set<Row>, from anchor: Row) {
+        if case .photo(let id) = row { selection = id }
+        isViewingFolder = row == .folder
+        self.others = others
+        self.anchor = anchor
+    }
+
+    private func forgetRange() {
+        others = []
+        anchor = nil
     }
 
     private func begin(_ item: Item, _ activity: Item.Activity) {

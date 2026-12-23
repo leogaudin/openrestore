@@ -265,7 +265,6 @@ private struct TopBar: View {
             if run.isRunning {
                 Button("Stop", action: run.stop).buttonStyle(Secondary()).disabled(run.isStopping)
             } else {
-                Button("Close") { run.close(); session.isViewingFolder = false }.buttonStyle(Secondary())
                 if let plan = run.plan {
                     if installed {
                         Button(plan.photos.count == 1 ? "Restore 1 Photo" : "Restore \(plan.photos.count) Photos") {
@@ -389,6 +388,7 @@ private struct Sidebar: View {
     @Bindable var session: Session
     let add: () -> Void
     let addFolder: () -> Void
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -402,24 +402,12 @@ private struct Sidebar: View {
             .padding(.horizontal, 16).padding(.bottom, 8)
             ScrollView {
                 VStack(spacing: 2) {
-                    if session.folderRun.isShown { folderRow }
+                    let chosen = Set(session.chosenRows)
+                    if session.folderRun.isShown {
+                        entry(.folder, chosen: chosen) { FolderLabel(run: session.folderRun, isShown: $0) }
+                    }
                     ForEach(session.items) { item in
-                        Row(item: item, selected: !session.isViewingFolder && session.selection == item.id)
-                            .onTapGesture {
-                                session.selection = item.id
-                                session.isViewingFolder = false
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(!session.isViewingFolder && session.selection == item.id ? [.isButton, .isSelected] : .isButton)
-                            .accessibilityAction {
-                                session.selection = item.id
-                                session.isViewingFolder = false
-                            }
-                            .contextMenu {
-                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-                                Divider()
-                                Button("Remove from List") { session.remove(item) }
-                            }
+                        entry(.photo(item.id), chosen: chosen) { PhotoLabel(item: item, isShown: $0) }
                     }
                 }
                 .padding(.horizontal, 8)
@@ -440,42 +428,84 @@ private struct Sidebar: View {
         .background(Palette.panel)
         .focusable()
         .focusEffectDisabled()
-        .onDeleteCommand { if let item = session.selected { session.remove(item) } }
-        .onKeyPress(.upArrow) { move(-1) }
-        .onKeyPress(.downArrow) { move(1) }
-    }
-
-    private var folderRow: some View {
-        let run = session.folderRun
-        return HStack(spacing: 10) {
-            Image(systemName: "folder").font(.system(size: 17)).frame(width: 40, height: 40)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(run.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
-                Text(run.plan.map { FolderView.photos($0.photos.count) } ?? String(localized: "\(run.done) of \(run.jobs.count) restored"))
-                    .font(.mono(11)).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
+        .focused($isFocused)
+        .onDeleteCommand { remove(session.chosenRows) }
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            session.move(press.key == .upArrow ? -1 : 1, extending: press.modifiers.contains(.shift))
+            return .handled
         }
-        .padding(6)
-        .background(session.isViewingFolder ? Color.primary.opacity(0.09) : .clear, in: .rect(cornerRadius: Palette.radius))
-        .contentShape(.rect)
-        .onTapGesture { session.isViewingFolder = true }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(session.isViewingFolder ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { session.isViewingFolder = true }
     }
 
-    private func move(_ step: Int) -> KeyPress.Result {
-        guard let index = session.items.firstIndex(where: { $0.id == session.selection }) else { return .ignored }
-        let next = min(max(index + step, 0), session.items.count - 1)
-        session.selection = session.items[next].id
-        return .handled
+    /// A folder and a photo look and act the same here.
+    private func entry(_ row: Session.Row, chosen: Set<Session.Row>,
+                       @ViewBuilder label: (_ isShown: Bool) -> some View) -> some View {
+        let isShown = session.shownRow == row, isChosen = chosen.contains(row)
+        return label(isShown)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(6)
+            .background(isChosen ? Color.primary.opacity(0.09) : .clear, in: .rect(cornerRadius: Palette.radius))
+            .overlay(alignment: .leading) {
+                if isShown { Capsule().fill(Palette.accent).frame(width: 2, height: 22).offset(x: -3) }
+            }
+            .contentShape(.rect)
+            .onTapGesture {
+                isFocused = true
+                let keys = NSEvent.modifierFlags
+                session.choose(row, keys.contains(.shift) ? .range : keys.contains(.command) ? .toggle : .only)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { session.choose(row) }
+            .contextMenu {
+                // On one of several rows chosen, the menu is about them all.
+                let rows = isChosen ? session.chosenRows : [row]
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(rows.compactMap(file)) }
+                Divider()
+                Button("Remove from List") { remove(rows) }
+            }
+    }
+
+    private func file(_ row: Session.Row) -> URL? {
+        switch row {
+        case .folder: session.folderRun.plan?.source ?? session.folderRun.destination
+        case .photo(let id): session.items.first { $0.id == id }?.url
+        }
+    }
+
+    /// A folder part way through can't be picked up again once it is gone, so that is asked first.
+    private func remove(_ rows: [Session.Row]) {
+        let run = session.folderRun
+        if rows.contains(.folder), run.waiting > 0 {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Remove \(run.name) before it's finished?")
+            alert.informativeText = String(localized: "The photos already restored stay where they are. The others won't be restored.")
+            alert.addButton(withTitle: String(localized: "Remove from List"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        Task { await session.remove(rows) }
     }
 }
 
-private struct Row: View {
+private struct FolderLabel: View {
+    let run: FolderRun
+    let isShown: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "folder").font(.system(size: 17)).frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(run.name).font(.system(size: 13, weight: isShown ? .medium : .regular)).lineLimit(1).truncationMode(.middle)
+                Text(run.plan.map { FolderView.photos($0.photos.count) } ?? String(localized: "\(run.done) of \(run.jobs.count) restored"))
+                    .font(.mono(11)).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct PhotoLabel: View {
     let item: Item
-    let selected: Bool
+    let isShown: Bool
 
     var body: some View {
         HStack(spacing: 10) {
@@ -483,17 +513,10 @@ private struct Row: View {
                 .frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 3))
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(Palette.hairline))
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.name).font(.system(size: 13, weight: selected ? .medium : .regular)).lineLimit(1).truncationMode(.middle)
+                Text(item.name).font(.system(size: 13, weight: isShown ? .medium : .regular)).lineLimit(1).truncationMode(.middle)
                 status
             }
-            Spacer(minLength: 0)
         }
-        .padding(6)
-        .background(selected ? Color.primary.opacity(0.09) : .clear, in: .rect(cornerRadius: Palette.radius))
-        .overlay(alignment: .leading) {
-            if selected { Capsule().fill(Palette.accent).frame(width: 2, height: 22).offset(x: -3) }
-        }
-        .contentShape(.rect)
     }
 
     @ViewBuilder private var status: some View {

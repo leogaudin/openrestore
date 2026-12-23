@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 ///                 -debugNoModels YES to look as on a new Mac
 ///                 -debugFading YES to put faded colours right
 ///                 -debugKey r to press ⌘R
+///                 -debugAlbum <folder> to add its photos too, -debugClick 2,shift-down to click the second row, then press ⇧↓
 ///                 -debugMenus <name> to write the menus and the window's place
 ///                 -debugActive YES to bring the window forward for the picture
 ///                 -debugSnapshot <name> -debugSize 1280x800 -debugZoom 3 -debugModel <id>
@@ -26,6 +27,10 @@ enum Debug {
         let defaults = UserDefaults.standard
         guard let photo = defaults.string(forKey: "debugPhoto") else { return }
         await session.add([URL(fileURLWithPath: photo)])
+        if let album = defaults.string(forKey: "debugAlbum") {
+            let files = try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: album), includingPropertiesForKeys: nil)
+            await session.add((files ?? []).sorted { $0.path < $1.path })
+        }
         try? await Task.sleep(for: .milliseconds(400))
         if let window = NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.windows.first {
             if let size = defaults.string(forKey: "debugSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
@@ -72,6 +77,10 @@ enum Debug {
             NSApp.sendEvent(event)
             try? await Task.sleep(for: .milliseconds(900))
         }
+        for step in defaults.string(forKey: "debugClick")?.split(separator: ",") ?? [] {
+            click(String(step))
+            try? await Task.sleep(for: .milliseconds(500))
+        }
         if let name = defaults.string(forKey: "debugMenus") {
             describe(to: name, extra: "working \(session.isWorking), sheets \(NSApp.windows.filter { $0.isVisible }.count)")
         }
@@ -79,6 +88,29 @@ enum Debug {
         try? await Task.sleep(for: .milliseconds(1800))
         snapshot(to: name)
         NSApp.terminate(nil)
+    }
+
+    /// Clicks a row of the sidebar, by number, or presses an arrow or the Delete key.
+    private static func click(_ step: String) {
+        guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
+        if let row = Int(step) {
+            let place = NSPoint(x: 120, y: window.frame.height - 72 - 26 - 54 * Double(row - 1))
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let event = NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                    NSApp.sendEvent(event)
+                }
+            }
+        } else {
+            let (code, character): (UInt16, Int) = step.hasSuffix("up") ? (126, NSUpArrowFunctionKey)
+                : step.hasSuffix("down") ? (125, NSDownArrowFunctionKey) : (51, NSDeleteCharacter)
+            let text = String(UnicodeScalar(character)!)
+            if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: step.hasPrefix("shift-") ? [.shift, .function, .numericPad] : [.function, .numericPad],
+                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                            characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) {
+                NSApp.sendEvent(event)
+            }
+        }
     }
 
     /// Writes what the File menu can do now, and where the window is.

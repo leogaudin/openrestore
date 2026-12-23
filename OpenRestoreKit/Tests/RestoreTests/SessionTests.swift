@@ -122,6 +122,62 @@ private struct Failing: Upscaling {
         #expect(try Photo(contentsOf: output).image.width == 40)
     }
 
+    @Test func choosesRowsAsTheFinderDoes() async throws {
+        let session = Session(engine: Doubler())
+        let photos = folder.appendingPathComponent("album")
+        try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+        let original = try picture(in: photos)
+        var urls: [URL] = []
+        for name in ["a", "b", "c", "d"] {
+            urls.append(folder.appendingPathComponent(name + ".png"))
+            try FileManager.default.copyItem(at: original, to: urls.last!)
+        }
+        await session.add(urls)
+        session.folderRun.choose(photos)
+        let rows = session.rows
+        #expect(rows.count == 5 && rows[0] == .folder && session.chosenRows == [rows[1]])
+
+        // Shift counts from the last row clicked, whichever way it goes.
+        session.choose(rows[2])
+        session.choose(rows[4], .range)
+        #expect(session.chosenRows == Array(rows[2...4]) && session.shownRow == rows[4])
+        session.choose(rows[0], .range)
+        #expect(session.chosenRows == Array(rows[0...2]) && session.isViewingFolder)
+
+        // So do the arrows, which go through the folder like any other row.
+        session.choose(rows[1])
+        session.move(1, extending: true)
+        session.move(1, extending: true)
+        #expect(session.chosenRows == Array(rows[1...3]))
+        session.move(-1, extending: true)
+        #expect(session.chosenRows == Array(rows[1...2]))
+        session.move(-1)
+        session.move(-1)
+        #expect(session.chosenRows == [.folder])
+
+        session.choose(rows[3], .toggle)
+        #expect(session.chosenRows == [rows[0], rows[3]])
+        session.choose(rows[3], .toggle)
+        session.choose(rows[0], .toggle)
+        #expect(session.chosenRows == [.folder])
+
+        // Taking everything but one photo out, the folder too.
+        session.choose(rows[3], .range)
+        await session.remove(session.chosenRows)
+        #expect(session.rows == [rows[4]] && session.chosenRows == [rows[4]] && !session.folderRun.isShown)
+    }
+
+    @Test func removingAFolderStopsIt() async throws {
+        _ = try picture(in: folder)
+        let session = Session(engine: Doubler())
+        session.folderRun.choose(folder)
+        session.isViewingFolder = true
+        await session.folderRun.start(session.folderSettings)
+        #expect(session.folderRun.isRunning)
+        await session.remove([.folder])
+        #expect(!session.folderRun.isRunning && !session.folderRun.isShown && session.shownRow == nil)
+    }
+
     @Test func previewsTheAreaDragged() async throws {
         let session = Session(engine: Doubler())
         let portrait = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

@@ -185,7 +185,7 @@ struct Inspector: View {
         // Nobody plans a night around the minutes: the nearest half hour.
         let halves = Int((seconds / 1800).rounded())
         let hours = "\(halves / 2)" + (halves.isMultiple(of: 2) ? "" : "½")
-        return String(localized: "about \(hours) h")
+        return String(localized: "about \(hours) hours")
     }
 }
 
