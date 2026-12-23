@@ -1,0 +1,80 @@
+---
+title: "Sharper, but is it still them? Six ways to enlarge an old portrait"
+description: "I shrank nine public-domain photos and asked Upscayl, GFPGAN, SeedVR2 and Kandinsky to bring them back, then measured how close each face came to the real one."
+date: 2027-01-12
+author: Léo Gaudin
+tags: ["Old photos", "Upscaling", "Upscayl", "GFPGAN", "SeedVR2", "Kandinsky", "Benchmarks"]
+draft: true
+---
+
+<p class="lede">Any tool can make an old photo sharp. A sharp stranger is worse than a blurry grandmother. So I tested one thing: does the person still look like themselves?</p>
+
+I make OpenRestore, a Mac app that runs two of the models below, so read this knowing that. The pictures, every output, the scores and the scripts are [in its repository](https://github.com/leogaudin/openrestore/tree/main/bench/faces), and you can check me.
+
+![Three faces, each shown as the real photo, a plain enlargement of the compressed copy, and the results of Upscayl, GFPGAN, SeedVR2 and Kandinsky](./img/faces-compressed.jpg)
+
+*Three faces from 300-pixel, heavily compressed copies, enlarged 4×. Photos: Dorothea Lange, 1938 and 1942; Archives of Ontario, 1900 to 1910. Public domain.*
+
+## The test
+
+Nine public-domain photos from 1900 to 1942: portraits by or attributed to Dorothea Lange, and two family groups from the Archives of Ontario. I shrank each to a quarter of its size, 300 pixels wide, twice: once cleanly, and once as a heavily compressed JPEG, like something saved from a chat.
+
+Each method then enlarged the 18 small pictures back to 4×. Because I still have the real photos, I can compare every face with the true one. The score is the distance between the features Apple's Vision framework sees in the two faces. Lower is closer.
+
+| Method | Clean | Compressed | All 18 |
+|---|---|---|---|
+| **Kandinsky ImageSR 2.0** | **0.40** | **0.48** | **0.44** |
+| SeedVR2 7B | 0.46 | 0.58 | 0.52 |
+| GFPGAN 1.4, over Upscayl's result | 0.59 | 0.67 | 0.63 |
+| Upscayl, its default model | 0.54 | 0.74 | 0.64 |
+| Upscayl, its High Fidelity model | 0.66 | 0.93 | 0.79 |
+| Plain enlargement | 0.75 | 1.02 | 0.88 |
+
+Kandinsky came closer than GFPGAN and both Upscayl models in all 18, and closer than SeedVR2 in 15.
+
+I also judged pairs by eye, without knowing which was which. SeedVR2 beat Upscayl in 87 pairs of 88, with one tie. Kandinsky beat SeedVR2 in 70 of 132, lost 26, and tied 36. That's one person's eyes, and those were family photos of people that person often knew.
+
+## Upscayl melts compressed faces
+
+[Upscayl](https://upscayl.org) is free, open source, and what most people suggest first. On a clean scan it does a decent job. On a compressed one, it reads the JPEG's blocks as shapes and smooths them into something solid. That's how a cheek becomes wax.
+
+It's still what I'd use for buildings, landscapes and drawings. It takes seconds where the others take minutes, and it runs on Windows and Linux too. OpenRestore includes the same default model, Real-ESRGAN, for that.
+
+## GFPGAN draws a face, whoever's it is
+
+GFPGAN is the other usual answer. It finds each face, redraws it with a model that has only ever seen faces, and pastes it back.
+
+On compressed photos that helps: it repairs what Upscayl melted. On clean ones it did more harm than good, 0.59 against 0.54. It knows what a face looks like, and pulls each one towards that.
+
+Look at this man. He's out of focus behind the boy the photo is really of.
+
+![A blurred man in a hat in the background: blurred in the real photo and in every result except GFPGAN's, where he has a sharp, young face](./img/bystander.jpg)
+
+*From left to right: the real photo, a plain enlargement, Upscayl, GFPGAN, SeedVR2, Kandinsky.*
+
+GFPGAN gave him a face. It isn't his: the photo never held it. In a family album, you'd have no way to tell.
+
+It also needs to find the face first. In one of the compressed portraits it found none, and did nothing.
+
+CodeFormer is often recommended beside GFPGAN. I left it out: its licence allows non-commercial use only, and this article is about an app I sell. Some of Upscayl's extra models are missing for the same reason.
+
+## What the two larger models do differently
+
+SeedVR2 and Kandinsky restore the whole picture, with no step that looks for faces. What was blurred in the background stays blurred. The price is time: minutes a photo on a small Mac.
+
+They aren't equal. SeedVR2 makes beautiful skin and hair, but it tends to keep compression blocks as if they were in the photo. You can see squares behind the man in the first row. Kandinsky cleans them up, which is most of why OpenRestore recommends it.
+
+## What I'd do with this
+
+- **A portrait, or a family group:** Kandinsky, at the setting closest to the original.
+- **A large, clean scan:** SeedVR2 is worth a try.
+- **No faces, or a hurry:** Upscayl.
+- **A face a few pixels wide:** nothing. Every method guesses, and you can't tell a good guess from a bad one.
+
+None of them remove scratches or dust, or rescue a photo that was badly out of focus. And keep your original scan, whichever you use.
+
+## The small print
+
+Nine photos is a small test, all black and white, and mostly by one photographer. The Kandinsky row is OpenRestore 1.0. SeedVR2's is from a slightly older build; the current one came closer on the four pictures I ran again. The blind pairs were judged on older builds too. GFPGAN ran the usual way, over the same 4× enlargement Upscayl's default model gives.
+
+[OpenRestore](https://github.com/leogaudin/openrestore) is open source. There's a [separate post on why I didn't use the usual score](/blog/the-score-that-prefers-a-blur/).

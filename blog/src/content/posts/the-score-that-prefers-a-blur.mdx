@@ -1,0 +1,67 @@
+---
+title: "The score that prefers a blur"
+description: "SSIM is the usual way to judge image restoration. On old portraits it put plain enlargement first and the most faithful model last. Here is what I measured instead."
+date: 2027-01-12
+author: Léo Gaudin
+tags: ["Benchmarks", "SSIM", "PSNR", "Image restoration", "Upscaling"]
+draft: true
+---
+
+<p class="lede">When I chose a model for a photo restoration app, I did what everybody does and computed SSIM. It told me to ship no model at all.</p>
+
+SSIM, the structural similarity index, compares two pictures window by window: brightness, contrast, and how the pixels move together. 1 means identical. It has been the standard measure for enlarging and compressing pictures for twenty years, usually next to PSNR, which only averages the error of each pixel.
+
+I had nine public-domain portraits, shrunk to a quarter of their size, cleanly and as bad JPEGs, then enlarged back to 4× by several methods. I still had the originals, so I could score all of them.
+
+| Method | SSIM, higher is better | PSNR, higher is better | Face distance, lower is better |
+|---|---|---|---|
+| Plain enlargement | **0.695** | **26.15** | 0.88 |
+| Upscayl, its default model | 0.673 | 24.87 | 0.64 |
+| GFPGAN, over that | 0.671 | 24.85 | 0.63 |
+| Upscayl, its High Fidelity model | 0.668 | 25.43 | 0.79 |
+| SeedVR2 7B | 0.649 | 24.92 | 0.52 |
+| Kandinsky ImageSR 2.0 | 0.644 | 24.80 | **0.44** |
+
+Apart from High Fidelity, SSIM ranks them in exactly the opposite order to the faces. Here is what it's scoring:
+
+![One man's face: the real photo, a plain enlargement full of blocks, a melted result, a repaired one, and two sharp ones](./img/ssim-row.jpg)
+
+*For this picture, SSIM gives the plain enlargement 0.711 and Upscayl's melted face 0.711. GFPGAN gets 0.710, Kandinsky 0.669 and SeedVR2 0.665. Photo: Dorothea Lange, 1938, public domain.*
+
+## Why a blur wins
+
+Say a hair in the original runs down one column of pixels. A model redraws it perfectly, one pixel to the left. Every pixel of that hair is now wrong twice: once where it should be, and once where it is. A blur that drew no hair at all is only a little wrong everywhere.
+
+These scores ask whether each pixel is right. The small picture no longer holds the answer, so the safest reply is the average of every possible one, and the average of every possible hair is grey. PSNR rewards that most directly. SSIM was meant to be better, and with this much enlargement it does the same.
+
+That's fine for judging a video codec, where the detail was there and should have survived. It's wrong for restoration, where the detail is gone and something has to be drawn.
+
+## What I measured instead
+
+The question was whether the person still looks like themselves, so I measured that:
+
+1. Find the faces in the original.
+2. Cut the same square out of every result.
+3. Ask Apple's Vision framework to turn each one into a list of features.
+4. Take the distance between the original's features and the result's.
+
+It takes a few lines of Swift and no model of my own. The features describe what's in a picture more than where each pixel is, so a hair one pixel to the left costs next to nothing, and a melted cheek costs a lot.
+
+It isn't a face recognition score. It says how alike two crops look to a general image model. It also has noise: two builds that I couldn't tell apart by eye differed by 0.007 on average, and by up to 0.09 on a single picture. So I read averages, and don't believe small gaps.
+
+## Then ask a person, blind
+
+A number I picked myself could be wrong in ways I can't see. So I also judged pairs myself, without knowing which method was which: 88 of SeedVR2 against Upscayl, and 132 of Kandinsky against SeedVR2.
+
+SeedVR2 won 87 of the 88. Kandinsky won 70 of the 132, lost 26 and tied the rest. That's the order the face distance gives, and the reverse of SSIM's.
+
+I noticed something else while judging. Several times I picked the "best" one because it was clearly better quality, knowing its details were invented. A sharp picture is persuasive, even when you're looking out for it. That's why the number still matters.
+
+## If you're choosing a model
+
+- Look at the pictures at full size before any score. I once trusted a number and nearly shipped [white specks on people's faces](/blog/seven-billion-parameters-on-an-8gb-mac/).
+- Score what your users care about. For me that's faces. For maps, it would be the text.
+- Put the plain enlargement in the table. If it wins, the score is broken for your purpose.
+- Publish the outputs with the scores. Nobody should have to take a table on trust.
+
+The scripts, the scores and every picture are in [`bench/faces`](https://github.com/leogaudin/openrestore/tree/main/bench/faces). The full comparison, with GFPGAN's invented bystander, is in [Sharper, but is it still them?](/blog/which-upscaler-keeps-the-face/)

@@ -1,0 +1,60 @@
+---
+title: "How to restore old family photos without uploading them"
+description: "A practical guide for a Mac: what to do about blur, faded colours, scratches and small scans, what stays on your computer, and what no software can bring back."
+date: 2027-01-12
+author: Léo Gaudin
+tags: ["Old photos", "Privacy", "Mac", "Genealogy", "Scanning"]
+draft: true
+---
+
+<p class="lede">Most photo restorers are websites. You send them your grandmother's wedding, and they send it back sharper. You don't need to: a Mac with Apple silicon can do the same work itself. Here is how, and what to expect.</p>
+
+I make [OpenRestore](https://github.com/leogaudin/openrestore), one of the apps below, so read this with that in mind. Several of the steps need no app of mine.
+
+## Why it matters
+
+A family photo has faces in it, often of living people and of children, and sometimes a name and a date in the margin. Once it's on someone's server, what happens to it depends on their terms and on their security. On your own disk, it depends on you.
+
+There's a simple test for any app that says it works offline: turn off the Wi-Fi and try it. OpenRestore needs the internet to download a model, once, and to buy Pro if you want it. Restoring needs none.
+
+## First, work out what's wrong
+
+Different damage needs different tools, and one of them won't do it all.
+
+| What you see | What helps |
+|---|---|
+| Small, soft or full of JPEG blocks | A restoration model, such as the ones in OpenRestore or [Upscayl](https://upscayl.org) |
+| Pink, yellow or washed out | A colour correction. No AI needed |
+| Scratches, tears, dust, stains | Retouching by hand, in any editor with a healing brush |
+| Badly out of focus, or blurred by movement | Very little. Look for another print, or the negative |
+
+## The steps
+
+1. **Scan it again if you still have the print.** This beats any software. For photos, the Library of Congress [suggests 300 dpi](https://blogs.loc.gov/thesignal/2013/07/you-say-you-want-a-resolution-how-many-dpippi-is-too-much/) as a starting point. I'd use 600 for small prints with small faces.
+2. **Keep the scan as it is.** It's the record. Work on a copy, always.
+3. **Fix the colours.** Old colour prints turn pink because their dyes fade at different speeds. Bringing the three back over the same range takes most of it out. OpenRestore does that with one switch, at once.
+4. **Restore one face first.** In OpenRestore, choose an area and try it: it takes about a minute, against several for a whole photo. If the face is wrong, change the settings before you spend the time.
+5. **Compare it with the original, up close.** Ask whether it still looks like them. Sharpness is the easy part.
+6. **Retouch scratches by hand, last.** They are easier to see, and to fix, on the larger picture.
+
+## What it can't bring back
+
+A restoration model redraws detail the photo no longer holds. On a normal portrait it has enough to go on, and the person stays themselves. On a face a few pixels wide, it guesses. The guess looks convincing, and it can be a stranger.
+
+So say so when you share one. "Restored" next to the original scan is honest. A restored face alone, in a family tree, may be taken for a photograph in twenty years.
+
+## What it costs
+
+OpenRestore is free for one photo at a time, up to 1600 pixels on the long side, with every model and no watermark. Full size and whole folders are a single purchase. It needs an Apple silicon Mac with macOS 15.
+
+Upscayl is free, open source, and also runs on Windows and Linux. It's much faster. For photos with faces, [I found its results further from the real person](/blog/which-upscaler-keeps-the-face/). For buildings, landscapes and drawings, try it first.
+
+## Questions people ask
+
+**Can I restore a photo with no internet at all?** Yes, once the app and its model are on the Mac.
+
+**Will it colourise black and white photos?** OpenRestore doesn't. It takes the tint out of a faded or sepia print if you ask it to, and otherwise leaves the colours alone.
+
+**Does it change my original?** No. The result is always a new file.
+
+**How long does it take?** On the slowest Mac it supports, an M1 with 8 GB, a small photo takes a minute or more, and a big one several. A folder can run overnight.

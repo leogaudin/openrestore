@@ -1,0 +1,74 @@
+---
+title: "Seven billion parameters on an 8 GB Mac"
+description: "How two photo restoration models run on the smallest M1: three passes, half precision that wasn't equal, a rotation as one GPU kernel, and a repair step I had to remove."
+date: 2027-01-12
+author: Léo Gaudin
+tags: ["MLX", "Swift", "Metal", "Apple silicon", "Quantisation", "SeedVR2", "Kandinsky"]
+draft: true
+---
+
+<p class="lede">OpenRestore restores old photos on the Mac itself. I build it on the slowest machine it supports: an M1 MacBook Air with 8 GB of memory and no fan. If a model is bearable there, it's fine everywhere else.</p>
+
+The app runs two image restoration models through [MLX Swift](https://github.com/ml-explore/mlx-swift), Apple's machine learning library: Kandinsky ImageSR 2.0, the one it recommends, and SeedVR2 7B, which has seven billion parameters. Both are stored in 4 bits. This is what it took, including what I got wrong.
+
+## Never hold both halves at once
+
+SeedVR2 has two parts. An autoencoder turns pixels into a compact form and back. A transformer does the restoring in between. In 4 bits the transformer's weights are 4.4 GB, and the autoencoder needs several gigabytes of working memory for a 1024-pixel tile. Together they don't fit in 8 GB with macOS.
+
+A photo is restored in overlapping tiles, and the obvious loop takes each tile through all three steps. OpenRestore turns that loop inside out:
+
+1. Encode every tile.
+2. Load the transformer, run every tile through it, and drop it.
+3. Decode every tile.
+
+What a tile carries between passes is tiny, so the big parts are never in memory together. The peak is 5.7 GB. It works on 8 GB, but slowly, and the app says so before you download the model.
+
+## Two half precisions, not equal
+
+There are two common 16-bit number formats. `bfloat16` keeps the range of a 32-bit number and gives up precision. `float16` keeps more precision and gives up range. Models are usually published in `bfloat16`, so that's how I ran them.
+
+Apple's chips before the M3 have no `bfloat16` arithmetic in the GPU, so it's emulated. On the M1, attention and the large layers took about twice as long in it. Moving Kandinsky's transformer to `float16` fixed that, and it was also more exact: compared with the same model in 32 bits, the mean error went from 0.97% to 0.11%.
+
+It doesn't work everywhere. `float16` stops at 65,504, and both SeedVR2 and Kandinsky's autoencoder go past it, and from there on every value is "not a number": there's no picture left. Those two stay in `bfloat16`. For the transformer, the app checks that every value is finite and redoes the tile in 32 bits if one isn't. That has never happened in my tests, where the largest value was about 18.
+
+## A rotation that cost a quarter of the time
+
+Kandinsky's 4-bit weights were rotated before they were rounded. Multiplying by a Hadamard matrix spreads out the few large values that make rounding hurt. The price is that everything the weights multiply has to be rotated as well, each time.
+
+I first wrote that as what it is, a product with a 256 × 256 matrix. It took a quarter of the model's time.
+
+But that matrix is a 4 × 4 one multiplied into itself four times, so the product can be done in four rounds of additions, like a fast Fourier transform. As a single Metal kernel, over groups of 1, 4, 16 and 64:
+
+```metal
+float s = a + b + c + d;
+v[i]           = s - 2 * d;
+v[i + gap]     = s - 2 * c;
+v[i + 2 * gap] = s - 2 * b;
+v[i + 3 * gap] = s - 2 * a;
+```
+
+## Stop restoring the padding
+
+The reference code works on 1024-pixel squares. A photo that isn't a multiple of a square gets padded, and the model spends as long on padding as on faces. OpenRestore cuts tiles to fit the picture, between 512 and 1024 pixels a side, with a quarter of overlap.
+
+It also asks the model for the size you want. Going to 4× and shrinking back to 2× was three to four times slower than going straight to 2×, and on the two portraits I compared, the result was less faithful as well.
+
+Together, the number format, the kernel and the tiles took one 1200 × 1592 portrait from 541 seconds to 268, run back to back on the same Mac. Likeness didn't move: the average face distance over 18 test pictures was 0.433 before and 0.440 after, closer in some and further in others.
+
+## The repair step I had to remove
+
+SeedVR2 restores in one step. On some tiles it did almost nothing, so I added a check: if a tile came out too close to its input, run it again with four steps.
+
+It passed my tests. Then I looked at a face at full size and found small white specks on the skin. The extra steps gave the model room to invent, and that's what it invented. The check also made one photo take over twenty minutes. Without it, the same photo took a little over three, though the older run was on a busier Mac.
+
+I had measured the step and never looked at what it made. The specks were plain to see.
+
+## Three bits put glasses on people
+
+Smaller weights are tempting: a 3-bit Kandinsky saves about a third of a gigabyte. On portraits I couldn't tell the two apart. On a group photo, two men were given glasses.
+
+A tiny face holds so little information that the model decides what's there, and a coarser model decides worse. The 3-bit versions are in the app, under "experimental", with that warning.
+
+## Read it
+
+The Swift is open source under the AGPL: [github.com/leogaudin/openrestore](https://github.com/leogaudin/openrestore). The models are in `OpenRestoreKit/Sources`, and the tests compare them with their reference implementations.

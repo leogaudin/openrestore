@@ -1,0 +1,61 @@
+---
+title: "How big can you print an old photo?"
+description: "The arithmetic between a scan and a frame: how many pixels each print size needs, how far enlarging takes a small scan, and when it stops being worth it."
+date: 2027-01-12
+author: Léo Gaudin
+tags: ["Printing", "Scanning", "Old photos", "Resolution"]
+draft: true
+---
+
+<p class="lede">You have a small scan and an empty frame. Whether they go together comes down to one division, and to how closely people will look.</p>
+
+## The short answer
+
+Print shops like 300 pixels per inch, about 118 pixels per centimetre. Divide your photo's pixels by 118 and you have its size in centimetres.
+
+| Print | Pixels for 300 per inch | Pixels for 200 per inch |
+|---|---|---|
+| 13 × 18 cm | 1535 × 2126 | 1024 × 1417 |
+| 20 × 30 cm | 2362 × 3543 | 1575 × 2362 |
+| 30 × 45 cm | 3543 × 5315 | 2362 × 3543 |
+
+300 is for a print you hold in your hand. On a wall, seen from a metre or more, 200 usually looks as good.
+
+## What a scan gives you
+
+A scanner's setting decides everything that follows. This is a small print of 6 × 9 cm:
+
+| Scanned at | Pixels | Prints, at 300 per inch | After enlarging 4× |
+|---|---|---|---|
+| 300 dpi | 709 × 1063 | 6 × 9 cm | 24 × 36 cm |
+| 600 dpi | 1417 × 2126 | 12 × 18 cm | 48 × 72 cm |
+
+Most apps have a limit, 7680 pixels on the long side in mine, so the last one would stop at 43 × 65 cm.
+
+Twice the setting is four times the pixels. If you still have the print, scan it again before you try anything else. Past 600 dpi a paper print rarely has more to give: you're scanning the paper. Negatives and slides are different, and deserve far more.
+
+## What enlarging adds, and what it doesn't
+
+Any program can turn 500 pixels into 2000. A plain enlargement spreads the same detail over more paper, so it prints soft. A restoration model draws new detail that fits: eyelashes, cloth, hair.
+
+That detail is a guess. How good a guess depends on how many pixels it starts from, mostly on the faces. In my tests, portraits 300 pixels wide enlarged 4× well, and the person still looked like themselves. In group photos with faces a few pixels wide, some came back as somebody else.
+
+So count the pixels across a face, not across the photo:
+
+- **Fifty or more:** enlarge it, then compare with the original.
+- **Around twenty:** try one face before the whole picture, and look hard.
+- **Ten or fewer:** print it small. It will look better, and it will be them.
+
+These are rules of thumb from looking at results. I haven't measured the limits.
+
+## An example
+
+A photo saved from a family website, 500 × 359 pixels, prints at 4 × 3 cm. That's a stamp. Enlarged 4× it's 2000 × 1436: 17 × 12 cm at 300 per inch, or 25 × 18 cm at 200. That fills a normal frame.
+
+## Before you send it to the shop
+
+1. Crop to the frame's shape yourself, or the shop will do it for you.
+2. Export a JPEG at high quality, or a TIFF if they take one.
+3. Order one small print first. Screens are brighter than paper, and old photos are often dark.
+
+[OpenRestore](https://github.com/leogaudin/openrestore), the Mac app I make, has 13 × 18, 20 × 30 and 30 × 45 cm as output sizes, so it works out the pixels for you.
