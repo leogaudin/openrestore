@@ -5,3 +5,4 @@ DerivedData/
 __pycache__/
 *.log
 *.profraw
+bench/faces/faces
