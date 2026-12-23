@@ -409,6 +409,12 @@ private struct Sidebar: View {
                                 session.selection = item.id
                                 session.isViewingFolder = false
                             }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(!session.isViewingFolder && session.selection == item.id ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityAction {
+                                session.selection = item.id
+                                session.isViewingFolder = false
+                            }
                             .contextMenu {
                                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
                                 Divider()
@@ -454,6 +460,9 @@ private struct Sidebar: View {
         .background(session.isViewingFolder ? Color.primary.opacity(0.09) : .clear, in: .rect(cornerRadius: Palette.radius))
         .contentShape(.rect)
         .onTapGesture { session.isViewingFolder = true }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(session.isViewingFolder ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { session.isViewingFolder = true }
     }
 
     private func move(_ step: Int) -> KeyPress.Result {

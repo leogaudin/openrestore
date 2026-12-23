@@ -76,7 +76,7 @@ private struct PrepareView: View {
         Fitted(width: item.before.width, height: item.before.height) { size in
             let scale = size.width / Double(item.before.width)
             ZStack(alignment: .topLeading) {
-                pictureView(item.shown, size)
+                pictureView(item.shown, size).accessibilityElement().accessibilityLabel(Text(item.name))
                 if item.isChoosingArea { selector(size: size, scale: scale) }
             }
             .photoFrame()
