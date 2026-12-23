@@ -177,6 +177,7 @@ struct Transformer {
     ///   - latent: (1, height, width, 33): noise, the picture's latent and a mask of ones.
     ///   - text: (1, 58, 5120), the fixed positive prompt's embedding.
     ///   - timestep: 0...1000.
+    ///   - dtype: not float16: this model's values outgrow it.
     /// - Returns: (1, height, width, 16).
     func callAsFunction(_ latent: MLXArray, text: MLXArray, timestep: Float, dtype: DType = .bfloat16) throws -> MLXArray {
         let (height, width) = (latent.dim(1), latent.dim(2))

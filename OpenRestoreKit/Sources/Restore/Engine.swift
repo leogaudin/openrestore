@@ -61,12 +61,12 @@ public actor Engine: Upscaling {
 }
 
 extension Model {
-    /// How many tiles restoring a photo to this size takes.
-    func tileCount(from photo: PixelSize, to size: PixelSize) -> Int {
+    /// How much work restoring a photo to this size is, in full tiles.
+    func work(from photo: PixelSize, to size: PixelSize) -> Double {
         switch engine {
-        case .kandinsky: KandinskyUpscaler.tiler.tileCount(width: size.width, height: size.height)
-        case .seedvr2: SeedVR2Upscaler.tiler.tileCount(width: size.width, height: size.height)
-        case .realESRGAN: FastUpscaler.tiler(from: photo, to: size).tileCount(width: photo.width, height: photo.height)
+        case .kandinsky: KandinskyUpscaler.tiler(for: size).work(width: size.width, height: size.height)
+        case .seedvr2: SeedVR2Upscaler.tiler.work(width: size.width, height: size.height)
+        case .realESRGAN: Double(FastUpscaler.tiler(from: photo, to: size).tileCount(width: photo.width, height: photo.height))
         }
     }
 }

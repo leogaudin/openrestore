@@ -66,16 +66,20 @@ public struct Enlargement: Sendable {
         }
     }
 
-    /// The square of `side` pixels at (`left`, `top`). Past the picture's edge, its last row and column repeat.
+    /// The part of `size` at (`left`, `top`). Past the picture's edge, its last row and column repeat.
     public func tile(left: Int, top: Int, side: Int) -> RGBImage {
+        tile(left: left, top: top, size: PixelSize(width: side, height: side))
+    }
+
+    public func tile(left: Int, top: Int, size part: PixelSize) -> RGBImage {
         func rounded(_ value: Float) -> Float {
             let value = min(max(value, 0), 1)
             return filter == .pillow ? (value * 255).rounded() / 255 : value
         }
-        let across = (0..<side).map { columns[min(left + $0, size.width - 1)] }
-        let down = (0..<side).map { rows[min(top + $0, size.height - 1)] }
+        let across = (0..<part.width).map { columns[min(left + $0, size.width - 1)] }
+        let down = (0..<part.height).map { rows[min(top + $0, size.height - 1)] }
         let first = down.map(\.start).min()!, last = down.map { $0.start + $0.weights.count }.max()!
-        var wide = RGBImage(width: side, height: last - first)
+        var wide = RGBImage(width: part.width, height: last - first)
         for y in 0..<wide.height {
             for (x, tap) in across.enumerated() {
                 for c in 0..<3 {
@@ -85,9 +89,9 @@ public struct Enlargement: Sendable {
                 }
             }
         }
-        var out = RGBImage(width: side, height: side)
+        var out = RGBImage(width: part.width, height: part.height)
         for (y, tap) in down.enumerated() {
-            for x in 0..<side {
+            for x in 0..<part.width {
                 for c in 0..<3 {
                     var sum: Float = 0
                     for (k, weight) in tap.weights.enumerated() { sum += wide[x, tap.start - first + k, c] * weight }

@@ -67,8 +67,8 @@ public final class FolderRun {
     /// The name of the model a started run uses, which is not necessarily the one chosen since.
     public var modelName: String? { Model.all.first { $0.id == settings?.model }?.name }
 
-    /// How many tiles each photo of the run takes, for the time left.
-    private var tiles: [URL: Int] = [:]
+    /// How much work each photo of the run is, for the time left.
+    private var work: [URL: Double] = [:]
     private var queue: FolderQueue?
     private var settings: Settings?
     private var task: Task<Void, Never>?
@@ -124,18 +124,18 @@ public final class FolderRun {
 
     /// About how many seconds the planned photos will take with this model.
     public func estimatedSeconds(model: Model, size: OutputSize) -> Double {
-        let tiles = plan?.photos.reduce(0) { total, photo in
-            total + model.tileCount(from: PixelSize(width: photo.width, height: photo.height),
+        let work = plan?.photos.reduce(0.0) { total, photo in
+            total + model.work(from: PixelSize(width: photo.width, height: photo.height),
                                     to: size.pixels(width: photo.width, height: photo.height, isPro: true))
         } ?? 0
-        return Double(tiles) * Speed.secondsPerTile(model)
+        return work * Speed.secondsPerTile(model)
     }
 
     /// About how many seconds the run going on still needs; nil when nothing is running.
     public var secondsLeft: Double? {
         guard isRunning, let model = Model.all.first(where: { $0.id == settings?.model }) else { return nil }
         let left = jobs.reduce(0.0) { total, job in
-            let count = Double(tiles[job.source] ?? 0)
+            let count = work[job.source] ?? 0
             switch job.state {
             case .waiting: return total + count
             case .running: return total + count * (1 - progress)
@@ -210,7 +210,7 @@ public final class FolderRun {
         guard !isRunning, let queue, let settings,
               let model = Model.all.first(where: { $0.id == settings.model }) else { return }
         for photo in jobs.compactMap({ Self.entry($0.source) }) {
-            tiles[photo.url] = model.tileCount(
+            work[photo.url] = model.work(
                 from: PixelSize(width: photo.width, height: photo.height),
                 to: settings.size.pixels(width: photo.width, height: photo.height, isPro: true))
         }
@@ -301,7 +301,7 @@ public final class FolderRun {
         let result = try await engine.upscale(image, to: target, model: model, creativity: settings.creativity,
                                               progress: progress, refining: { _ in })
         let source = PixelSize(width: photo.image.width, height: photo.image.height)
-        Speed.learn(model, tiles: model.tileCount(from: source, to: target), took: clock.now - start)
+        Speed.learn(model, work: model.work(from: source, to: target), took: clock.now - start)
         let type = settings.type.flatMap { UTType($0) } ?? photo.outputType
         try photo.write(result, to: job.destination,
                         options: ExportOptions(type: type, quality: settings.quality,
@@ -319,7 +319,7 @@ extension FolderRun {
         }
         destination = plan.destination
         settings = Settings(model: Model.recommended.id, creativity: 0, size: .times(4), quality: 0.95, keepsMetadata: true)
-        for photo in plan.photos { tiles[photo.url] = 24 }
+        for photo in plan.photos { work[photo.url] = 24 }
         self.plan = nil
         isRunning = true
         progress = 0.6

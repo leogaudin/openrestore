@@ -197,7 +197,7 @@ public final class Session {
     /// About how many seconds restoring the selected photo with the chosen model will take.
     public var estimatedSeconds: Double? {
         guard let item = selected, let size = resultSize else { return nil }
-        return Double(model.tileCount(from: item.pixels, to: size)) * Speed.secondsPerTile(model)
+        return model.work(from: item.pixels, to: size) * Speed.secondsPerTile(model)
     }
 
     private let engine: any Upscaling
@@ -257,7 +257,7 @@ public final class Session {
                 item.after = try photo.makeCGImage(result)
                 item.restoredWith = model.name
                 // What this Mac really takes, for the next estimate.
-                Speed.learn(model, tiles: model.tileCount(from: item.pixels, to: target), took: clock.now - start)
+                Speed.learn(model, work: model.work(from: item.pixels, to: target), took: clock.now - start)
                 item.isAdjusting = false
             } catch is CancellationError {
             } catch {

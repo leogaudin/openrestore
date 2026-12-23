@@ -10,8 +10,8 @@ enum Speed {
     }
 
     /// Each photo counts for half, so the estimate follows the Mac without jumping about.
-    static func learn(_ model: Model, tiles: Int, took time: Duration) {
-        let seen = time / .seconds(tiles)
+    static func learn(_ model: Model, work: Double, took time: Duration) {
+        let seen = time / .seconds(work)
         let before = UserDefaults.standard.double(forKey: key(model))
         UserDefaults.standard.set(before > 0 ? (before + seen) / 2 : seen, forKey: key(model))
     }

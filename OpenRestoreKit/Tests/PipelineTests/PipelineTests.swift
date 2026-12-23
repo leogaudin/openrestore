@@ -147,10 +147,34 @@ private func doubled(_ image: RGBImage) -> RGBImage {
 @Suite struct TilerTests {
     @Test func lastTileEndsOnTheEdge() {
         let tiler = Tiler(tileSize: 256, scale: 4)
-        #expect(tiler.positions(256) == [0])
-        #expect(tiler.positions(305) == [0, 49])
-        #expect(tiler.positions(500) == [0, 192, 244])
+        #expect(tiler.positions(256, tile: 256) == [0])
+        #expect(tiler.positions(305, tile: 256) == [0, 49])
+        #expect(tiler.positions(500, tile: 256) == [0, 192, 244])
         #expect(tiler.tileCount(width: 305, height: 500) == 6)
+    }
+
+    @Test func fittedTilesCoverEverySizeWithNoMoreThanSquaresWould() {
+        let squares = Tiler(tileSize: 1024, scale: 1)
+        for length in Array(stride(from: 1, through: 7680, by: 7)) + [1024, 1025, 1792, 1793, 7680] {
+            let fitted = Tiler.fitting(PixelSize(width: length, height: 900))
+            let side = fitted.tile.width, places = fitted.positions(length, tile: side)
+            #expect(side % 16 == 0 && side >= 512 && side <= 1024)
+            #expect(places.count <= squares.positions(length, tile: 1024).count, "\(length)")
+            #expect(places[0] == 0 && places.last! + side >= length)
+            for (a, b) in zip(places, places.dropFirst()) { #expect(a + side - b >= side / 4 - 1, "\(length)") }
+        }
+        // A portrait enlarged to 1200×1600: four tiles either way, of 60% of the pixels.
+        let portrait = Tiler.fitting(PixelSize(width: 1200, height: 1600))
+        #expect(portrait.tileCount(width: 1200, height: 1600) == 4 && portrait.work(width: 1200, height: 1600) < 2.5)
+    }
+
+    @Test func fittedTilingIsInvisibleForALocalModel() throws {
+        var image = RGBImage(width: 1100, height: 640)
+        for i in image.pixels.indices { image.pixels[i] = Float((i * 37) % 101) / 100 }
+        let size = PixelSize(width: 1100, height: 640), tiler = Tiler.fitting(size)
+        let whole = Enlargement(of: image, to: size, filter: .torch)
+        let out = try tiler.upscale(size, cut: { whole.tile(left: $0, top: $1, size: tiler.tile) }) { $0 }
+        #expect(zip(out.pixels, image.pixels).allSatisfy { abs($0 - $1) < 1e-4 })
     }
 
     @Test(arguments: [(5, 3), (16, 16), (41, 23)])

@@ -199,13 +199,12 @@ private struct Failing: Upscaling {
         #expect(!session.isSizeLimited && session.resultSize?.width == 2000)
     }
 
-    @Test func aBigPhotoTakesNoMoreTilesThanItsResult() {
+    @Test func aBigPhotoIsNoMoreWorkThanItsResult() {
         let photo = PixelSize(width: 3148, height: 4616)
         let size = OutputSize.times(4).pixels(width: photo.width, height: photo.height, isPro: true)
-        #expect(size.height == 7680 && Model.recommended.tileCount(from: photo, to: size) == 70)
-        // True 4× is as it always was.
-        #expect(Model.recommended.tileCount(from: PixelSize(width: 300, height: 398),
-                                            to: PixelSize(width: 1200, height: 1592)) == 4)
+        // 408 tiles when it was enlarged 4× and shrunk; 70 squares of 1024 at the final size.
+        #expect(size.height == 7680 && Model.recommended.work(from: photo, to: size) < 70)
+        #expect(Model.seedvr2.work(from: photo, to: size) == 70)
     }
 
     @Test(.timeLimit(.minutes(1))) func addsManyPhotosAtOnceWithoutWaitingForEver() async throws {

@@ -62,7 +62,7 @@ public final class SeedVR2Upscaler {
         let tiles = Self.tiler.tileCount(width: size.width, height: size.height)
         var processed = 0
         let big = Enlargement(of: image, to: size, filter: .pillow)
-        let side = Self.tiler.tileSize
+        let side = Self.tiler.tile.width
         return try Self.tiler.upscale(size, progress: progress, prepare: { left, top in
             Tile(left: left, top: top, condition: try encode(big.tile(left: left, top: top, side: side)))
         }, process: { tile in

@@ -2,6 +2,7 @@ import MLX
 import MLXFast
 
 /// The FLUX.1 autoencoder (Apache-2.0), channels last.
+/// It stays in bfloat16: at 1024 pixels its values outgrow float16, and it is no slower.
 struct VAE {
     private let weights: [String: MLXArray]
 

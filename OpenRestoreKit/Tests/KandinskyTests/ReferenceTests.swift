@@ -35,7 +35,7 @@ func matchesThePythonRunner() throws {
     let raw = try loadArrays(url: weights.appendingPathComponent("flux1-schnell-vae.safetensors"))
     let vae = VAE(weights: raw.mapValues { $0.asType(.float32) })
     let transformer = Transformer(weights: try loadArrays(
-        url: weights.appendingPathComponent("transformer-mlx-q4-convrot.safetensors")))
+        url: weights.appendingPathComponent("transformer-mlx-q4-convrot.safetensors")), precise: true)
     let pixels = MLXArray(try load("bicubic"), [1, 256, 256, 3]) * 2 - 1
     let latent = try vae.encode(pixels) * Float(0.3611)
     try check("latent", latent.asArray(Float.self), limit: 1e-3)
@@ -46,6 +46,9 @@ func matchesThePythonRunner() throws {
     let step = Transformer.bakedTimesteps.firstIndex(of: t)!
     let prediction = try transformer(input, step: step, dtype: .float32)
     try check("prediction", prediction.asArray(Float.self), limit: 1e-2)
+    // As the app runs it: in 16 bits.
+    let quick = Transformer(weights: transformer.weights)
+    try check("prediction", try quick(input, step: step).asType(.float32).asArray(Float.self), limit: 0.05)
 
     let corrected = (input - t * MLXArray(try load("prediction"), [1, 32, 32, 16])) / Float(0.3611)
     let decoded = try vae.decode(corrected)
@@ -57,4 +60,22 @@ func everyCreativityIsAStepTheWeightsHold(factor: Double) {
     let steps = KandinskyUpscaler.timesteps(enlargedBy: factor)
     #expect(steps.count == 9 && steps == steps.sorted() && steps[0] >= 0.07)
     #expect(steps.allSatisfy(Transformer.bakedTimesteps.contains))
+}
+
+@Test func rotatesByTheMatrixTheWeightsWereRotatedWith() {
+    let base: [[Float]] = [[1, 1, 1, -1], [1, 1, -1, 1], [1, -1, 1, 1], [-1, 1, 1, 1]]
+    let x = MLXArray((0..<1024).map { Float(($0 * 37) % 101) / 50 - 1 }, [2, 512])
+    let mine = Transformer.rotated(x).asArray(Float.self), values = x.asArray(Float.self)
+    var worst: Float = 0
+    for start in stride(from: 0, to: 1024, by: 256) {
+        for j in 0..<256 {
+            var sum: Float = 0
+            for i in 0..<256 {
+                let sign = (0..<4).reduce(Float(1)) { $0 * base[(i >> (2 * $1)) & 3][(j >> (2 * $1)) & 3] }
+                sum += values[start + i] * sign / 16
+            }
+            worst = max(worst, abs(sum - mine[start + j]))
+        }
+    }
+    #expect(worst < 1e-5)
 }
